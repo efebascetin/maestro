@@ -2493,6 +2493,21 @@
                 image: rq.image_url || buildQuestionCardImage('ODA SORUSU • ' + String(rq.subject || 'YKS').toUpperCase(), rq.topic || 'Soru', [rq.question_text])
               };
             });
+            var solMap = {};
+            var solRes = await sb
+              .from('room_solutions')
+              .select('id, question_id, user_id, author_name, image_url, created_at')
+              .eq('room_id', roomId)
+              .order('created_at', { ascending: true });
+            if (!solRes.error && solRes.data) {
+              solRes.data.forEach(function (s) {
+                (solMap[s.question_id] = solMap[s.question_id] || []).push({ id: s.id, userId: s.user_id, by: s.author_name || 'Öğrenci', url: s.image_url });
+              });
+            }
+            state.roomQuestions.forEach(function (q) {
+              q.solutions = solMap[q.id] || [];
+              if (solRes.error && q.solutionUrl) q.solutions = [{ id: null, userId: null, by: q.solutionBy || 'Oda', url: q.solutionUrl }];
+            });
           }
 
           var msgRes = await sb
@@ -2521,6 +2536,9 @@
             loadRoomDataFromCloud(roomId);
           })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'room_questions', filter: 'room_id=eq.' + roomId }, function () {
+            loadRoomDataFromCloud(roomId);
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'room_solutions', filter: 'room_id=eq.' + roomId }, function () {
             loadRoomDataFromCloud(roomId);
           })
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_messages', filter: 'room_id=eq.' + roomId }, function (payload) {
@@ -3922,14 +3940,22 @@
               (rq.text && rq.text !== rq.note
                 ? '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:9px 11px;font-size:12px;color:#f4f4f5;">' + escapeHtml(rq.text) + '</div>'
                 : '') +
-              (rq.solutionUrl
-                ? '<button type="button" data-action="view-room-solution" data-url="' + escapeHtml(rq.solutionUrl) + '" data-by="' + escapeHtml(rq.solutionBy || '') + '" style="display:flex;align-items:center;gap:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:12px;padding:7px;text-align:left;">' +
-                    '<img src="' + escapeHtml(rq.solutionUrl) + '" alt="Çözüm" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:9px;flex-shrink:0;" />' +
-                    '<span style="min-width:0;">' +
-                      '<strong style="font-size:12px;color:#6ee7b7;display:block;">📷 Çözüm yüklendi</strong>' +
-                      '<span style="font-size:10px;color:var(--text-secondary);">' + escapeHtml(rq.solutionBy || 'Oda') + ' • büyütmek için dokun</span>' +
-                    '</span>' +
-                  '</button>'
+              ((rq.solutions && rq.solutions.length)
+                ? '<div style="display:flex;flex-direction:column;gap:6px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.25);border-radius:12px;padding:8px;">' +
+                    '<strong style="font-size:11px;color:#6ee7b7;">📷 Çözümler (' + rq.solutions.length + ')</strong>' +
+                    '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;">' +
+                      rq.solutions.map(function (s) {
+                        var mine = !!(currentUser && s.userId && s.userId === currentUser.id);
+                        return '<div style="position:relative;flex-shrink:0;width:72px;display:flex;flex-direction:column;gap:3px;">' +
+                          '<button type="button" data-action="view-room-solution" data-url="' + escapeHtml(s.url) + '" data-by="' + escapeHtml(s.by) + '" style="padding:0;border-radius:9px;overflow:hidden;display:block;">' +
+                            '<img src="' + escapeHtml(s.url) + '" alt="Çözüm" loading="lazy" style="width:72px;height:72px;object-fit:cover;display:block;" />' +
+                          '</button>' +
+                          (mine && s.id ? '<button type="button" data-action="del-room-solution" data-sol-id="' + s.id + '" title="Çözümümü sil" aria-label="Çözümümü sil" style="position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:999px;background:rgba(0,0,0,0.7);color:#fff;font-size:10px;font-weight:900;line-height:20px;padding:0;">✕</button>' : '') +
+                          '<span style="font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(mine ? 'Sen' : s.by) + '</span>' +
+                        '</div>';
+                      }).join('') +
+                    '</div>' +
+                  '</div>'
                 : '') +
               '<div style="display:flex;gap:6px;">' +
                 '<div class="split-btn" style="flex:1;">' +
@@ -4574,6 +4600,16 @@
           var solInput = document.getElementById('room-solution-input');
           solInput.value = '';
           solInput.click();
+        } else if (action === 'del-room-solution') {
+          var solId = Number(target.getAttribute('data-sol-id'));
+          if (!solId || !sb || !currentUser) return;
+          if (!window.confirm('Çözümün silinsin mi?')) return;
+          var roomIdForDel = state.roomId;
+          sb.from('room_solutions').delete().eq('id', solId).then(function (res) {
+            if (res.error) { showToast('Çözüm silinemedi, tekrar dene.'); return; }
+            showToast('Çözümün silindi.');
+            loadRoomDataFromCloud(roomIdForDel);
+          });
         } else if (action === 'view-room-solution') {
           openSolutionViewer(target.getAttribute('data-url'), target.getAttribute('data-by'));
         } else if (action === 'oda-file-clear') {
@@ -5100,14 +5136,17 @@
           var pub = sb.storage.from('room-solutions').getPublicUrl(path);
           var url = pub && pub.data && pub.data.publicUrl;
           var who = state.userName || 'Öğrenci';
-          var upd = await sb.from('room_questions').update({
-            solution_url: url,
-            solution_by: who,
-            solution_by_id: currentUser.id,
-            solved: true,
-            solved_by: who
-          }).eq('id', rqid);
-          if (upd.error) { showToast('Çözüm kaydedilemedi, tekrar dene.'); return; }
+          var ins = await sb.from('room_solutions').insert({
+            question_id: Number(rqid),
+            room_id: roomIdAtStart,
+            author_name: who,
+            image_url: url
+          });
+          if (ins.error) { showToast('Çözüm kaydedilemedi, tekrar dene.'); return; }
+          var qNow = (state.roomQuestions || []).find(function (q) { return String(q.id) === String(rqid); });
+          if (qNow && !qNow.solved) {
+            await sb.from('room_questions').update({ solved: true, solved_by: who }).eq('id', rqid);
+          }
           await loadRoomDataFromCloud(roomIdAtStart);
           showToast('Çözüm yüklendi ✓ Odadaki herkes görebilir.');
         }).catch(function () {
