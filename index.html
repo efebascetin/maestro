@@ -962,16 +962,15 @@
               <span style="font-size:9px;font-weight:900;letter-spacing:0.07em;text-transform:uppercase;color:var(--accent-bright);display:block;">
                 SEÇİLİ DENEME DETAYI (NOKTAYA DOKUN)
               </span>
-              <h4 id="insp-exam-title" style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">
-                Bilgi Sarmal TG-3 • 15 Ara (TYT)
-              </h4>
-              <p id="insp-exam-breakdown" style="font-size:11px;color:#d4d4d8;margin-top:3px;line-height:1.4;">
-                Türkçe: 34.25 • Sosyal: 15.50 • Mat: 25.75 • Fen: 13.00
-              </p>
+              <h4 id="insp-exam-title" style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">Henüz deneme yok</h4>
+              <p id="insp-exam-breakdown" style="font-size:11px;color:#d4d4d8;margin-top:3px;line-height:1.4;">Deneme ekleyince detayları burada görürsün.</p>
             </div>
-            <span id="insp-exam-net" class="tabular" style="background:var(--accent-mid);color:#fff;font-size:12px;font-weight:900;padding:7px 11px;border-radius:12px;flex-shrink:0;">
-              88.50
-            </span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
+              <span id="insp-exam-net" class="tabular" style="background:var(--accent-mid);color:#fff;font-size:12px;font-weight:900;padding:7px 11px;border-radius:12px;">—</span>
+              <button type="button" id="btn-del-exam" data-action="del-exam" class="hidden" title="Denemeyi Sil" style="font-size:10px;font-weight:800;color:#fca5a5;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:9px;padding:4px 8px;">
+                🗑 Sil
+              </button>
+            </div>
           </div>
         </div>
 
@@ -3385,14 +3384,21 @@
         var latest = list[list.length - 1];
         document.getElementById('chart-latest-net').textContent = latest ? (latest.totalNet.toFixed(2) + ' Net') : '0.00 Net';
 
+        var delExamBtn = document.getElementById('btn-del-exam');
         if (!list.length) {
           document.getElementById('exam-chart-container').innerHTML =
             '<div style="text-align:center;padding:24px;font-size:12px;color:var(--text-secondary);">Bu kategoride henüz deneme yok. "+ Net Gir" ile ilk denemeni ekle.</div>';
+          document.getElementById('insp-exam-title').textContent = 'Henüz deneme yok';
+          document.getElementById('insp-exam-breakdown').textContent = 'Deneme ekleyince detayları burada görürsün.';
+          document.getElementById('insp-exam-net').textContent = '—';
+          delExamBtn.classList.add('hidden');
           return;
         }
 
         var activeExam = list.find(function (e) { return e.id === selectedExamId; }) || latest;
         selectedExamId = activeExam.id;
+        delExamBtn.setAttribute('data-exam-id', String(activeExam.id));
+        delExamBtn.classList.remove('hidden');
 
         document.getElementById('insp-exam-title').textContent = activeExam.name + ' • ' + activeExam.date + ' (' + activeExam.type + ')';
         document.getElementById('insp-exam-breakdown').textContent = activeExam.breakdown || 'Detaylı net dağılımı';
@@ -3484,10 +3490,18 @@
         } else {
           var itemsHtml = '';
           dayRems.forEach(function (r) {
-            itemsHtml += '<div style="font-size:11px;color:#fde68a;background:rgba(251,191,36,0.12);padding:6px 9px;border-radius:10px;">🔔 ' + escapeHtml(r.text) + '</div>';
+            itemsHtml +=
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#fde68a;background:rgba(251,191,36,0.12);padding:4px 4px 4px 9px;border-radius:10px;">' +
+                '<span style="min-width:0;overflow-wrap:anywhere;">🔔 ' + escapeHtml(r.text) + '</span>' +
+                '<button type="button" data-action="del-reminder" data-id="' + r.id + '" title="Hatırlatıcıyı Sil" aria-label="Hatırlatıcıyı sil" style="flex-shrink:0;color:#fcd34d;font-size:12px;font-weight:900;padding:4px 8px;">✕</button>' +
+              '</div>';
           });
           dayTasks.forEach(function (t) {
-            itemsHtml += '<div style="font-size:11px;color:#e4e4e7;background:rgba(255,255,255,0.05);padding:6px 9px;border-radius:10px;">• [' + escapeHtml(t.branch || 'Genel') + '] ' + escapeHtml(t.text) + '</div>';
+            itemsHtml +=
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#e4e4e7;background:rgba(255,255,255,0.05);padding:4px 4px 4px 9px;border-radius:10px;">' +
+                '<span style="min-width:0;overflow-wrap:anywhere;' + (t.done ? 'text-decoration:line-through;color:var(--text-secondary);' : '') + '">• [' + escapeHtml(t.branch || 'Genel') + '] ' + escapeHtml(t.text) + '</span>' +
+                '<button type="button" data-action="del-task" data-id="' + t.id + '" title="Görevi Sil" aria-label="Görevi sil" style="flex-shrink:0;color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 8px;">✕</button>' +
+              '</div>';
           });
           listEl.innerHTML = itemsHtml;
         }
@@ -4369,11 +4383,15 @@
           state.tasks = state.tasks.filter(function (t) { return t.id !== delTid; });
           saveState();
           renderBugun();
+          if (refreshPersonalStreak()) saveState();
+          renderHeader();
+          renderCalendar();
         } else if (action === 'del-reminder') {
           var remId = Number(target.getAttribute('data-id'));
           state.reminders = (state.reminders || []).filter(function (r) { return r.id !== remId; });
           saveState();
           renderBugun();
+          renderCalendar();
         } else if (action === 'open-zen') {
           updateTimerUI();
           document.getElementById('sheet-zen-mode').classList.remove('hidden');
@@ -4449,6 +4467,16 @@
           saveState();
           renderExamChart();
           showToast('Deneme neti grafiğe kaydedildi 📈');
+        } else if (action === 'del-exam') {
+          var delExamId = Number(target.getAttribute('data-exam-id'));
+          var delExam = (state.exams || []).find(function (x) { return x.id === delExamId; });
+          if (!delExam) return;
+          if (!window.confirm('"' + delExam.name + '" (' + delExam.totalNet.toFixed(2) + ' net) denemesi silinsin mi?')) return;
+          state.exams = state.exams.filter(function (x) { return x.id !== delExamId; });
+          selectedExamId = null;
+          saveState();
+          renderAnaliz();
+          showToast('Deneme silindi.');
         } else if (action === 'inspect-exam') {
           selectedExamId = Number(target.getAttribute('data-exam-id'));
           renderExamChart();
