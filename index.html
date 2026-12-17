@@ -1053,11 +1053,11 @@
                 ODA YÖNETİMİ & DAVET
               </span>
               <h3 id="oda-current-name" style="font-size:15px;font-weight:900;color:#fff;margin-top:2px;">
-                YKS Derece Masası
+                Henüz bir odada değilsin
               </h3>
             </div>
             <button type="button" data-action="copy-room-code" class="accent-pill" style="padding:7px 11px;font-size:11px;">
-              🔑 Kod: <span id="oda-code-badge">MST-482</span> • Kopyala
+              🔑 Kod: <span id="oda-code-badge">—</span> • Kopyala
             </button>
           </div>
 
@@ -1431,7 +1431,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div>
             <span style="font-size:9px;font-weight:900;letter-spacing:0.06em;color:var(--text-secondary);display:block;">SENİN ARKADAŞ KODUN</span>
-            <strong id="my-friend-code-text" class="tabular" style="font-size:15px;font-weight:900;color:var(--accent-bright);">ARK-749</strong>
+            <strong id="my-friend-code-text" class="tabular" style="font-size:15px;font-weight:900;color:var(--accent-bright);">—</strong>
           </div>
           <button type="button" data-action="copy-my-friend-code" class="accent-pill" style="padding:6px 10px;font-size:11px;">
             📋 Kodu Kopyala
@@ -1907,7 +1907,10 @@
         return d.getDate() + ' ' + TR_MONTHS[d.getMonth()] + ' • ' + TR_WEEKDAYS[d.getDay()];
       }
 
-      function defaultData() {
+      /* Örnek (demo) veriler: yalnızca destek hesabında gösterilir */
+      var DEMO_ACCOUNT_EMAIL = 'destekmaestro@gmail.com';
+
+      function demoData() {
         var todayKey = getOffsetDateKey(0);
         var tomorrowKey = getOffsetDateKey(1);
         return {
@@ -2051,6 +2054,95 @@
         };
       }
 
+      function randomFriendCode() {
+        return 'ARK-' + String(Math.floor(100 + Math.random() * 900));
+      }
+
+      /* Yeni kullanıcı: tüm alanlar boş başlar, kullanıcı kendisi doldurur */
+      function defaultData() {
+        var todayKey = getOffsetDateKey(0);
+        return {
+          onboardingDone: false,
+          demoCleaned: true,
+          demoLoaded: false,
+          userName: '',
+          userTarget: '',
+          profilePhoto: '',
+          myFriendCode: randomFriendCode(),
+          theme: 'red',
+          personalStreak: 0,
+          friends: [],
+          todayMinutes: 0,
+          minutesDateKey: todayKey,
+          studyLog: {},
+          roomId: null,
+          roomName: '',
+          roomCode: '',
+          roomMembers: [],
+          tasks: [],
+          reminders: [],
+          exams: [],
+          questions: [],
+          roomQuestions: []
+        };
+      }
+
+      /* Destek hesabı: örnek görev, deneme, soru ve çalışma geçmişini ekler (kişisel bilgilere dokunmaz) */
+      function applyDemoContent() {
+        var demo = demoData();
+        ['tasks', 'reminders', 'exams', 'questions', 'roomQuestions', 'friends', 'studyLog'].forEach(function (k) {
+          state[k] = demo[k];
+        });
+        state.todayMinutes = demo.todayMinutes;
+        state.minutesDateKey = demo.minutesDateKey;
+        state.demoLoaded = true;
+        state.demoCleaned = true;
+      }
+
+      /* Önceki sürümde herkese yüklenen örnek verileri, kullanıcının kendi eklediklerine dokunmadan temizler */
+      function removeLegacyDemoData(s) {
+        var DEMO_TASKS = ['TYT Türkçe Paragraf (25 Soru)', 'AYT Matematik Türev Tekrarı (45 dk)', 'AYT Fizik Çembersel Hareket Testi', 'TYT Genel Deneme Çözümü (Sabah 09:30)', 'AYT Kimya Organik Bileşikler Tekrar'];
+        var DEMO_REMINDERS = ['Saat 19:00 Online Deneme Sınavı Başvurusu', 'Deneme Optik Formu ve Kalem Setini Hazırla'];
+        var DEMO_EXAMS = ['345 TG-1', 'Özdebir TG-2', 'Bilgi Sarmal TG-3', '3D AYT-1', 'Apotemi AYT-2'];
+        var DEMO_QUESTION_IDS = [101, 102, 103, 104];
+        s.tasks = (s.tasks || []).filter(function (t) { return !(t.id <= 5 && DEMO_TASKS.indexOf(t.text) !== -1); });
+        s.reminders = (s.reminders || []).filter(function (r) { return !((r.id === 901 || r.id === 902) && DEMO_REMINDERS.indexOf(r.text) !== -1); });
+        s.exams = (s.exams || []).filter(function (e) { return !([11, 12, 13, 21, 22].indexOf(e.id) !== -1 && DEMO_EXAMS.indexOf(e.name) !== -1); });
+        s.questions = (s.questions || []).filter(function (q) { return DEMO_QUESTION_IDS.indexOf(q.id) === -1; });
+        s.roomQuestions = (s.roomQuestions || []).filter(function (q) { return !(q.id === 501 && q.author === 'Zeynep'); });
+        s.friends = (s.friends || []).filter(function (f) { return !((f.code === 'ARK-214' && f.name === 'Zeynep') || (f.code === 'ARK-583' && f.name === 'Emre')); });
+        if (s.roomCode === 'MST-482' && !s.roomId) { s.roomCode = ''; s.roomName = ''; s.roomMembers = []; }
+        if (s.myFriendCode === 'ARK-749') s.myFriendCode = randomFriendCode();
+
+        /* Örnek çalışma geçmişi: art arda 13 gün bu dakikalar (+ ertesi gün 95 dk) */
+        var DEMO_LOG = [110, 95, 150, 80, 130, 175, 90, 140, 60, 185, 120, 210, 160];
+        var log = s.studyLog || {};
+        var keys = Object.keys(log).sort();
+        for (var i = 0; i + DEMO_LOG.length <= keys.length; i++) {
+          var startD = parseDateKey(keys[i]);
+          var match = DEMO_LOG.every(function (m, j) {
+            var d = new Date(startD.getTime());
+            d.setDate(d.getDate() + j);
+            return log[toDateKey(d)] === m;
+          });
+          if (!match) continue;
+          for (var j = 0; j <= DEMO_LOG.length; j++) {
+            var d2 = new Date(startD.getTime());
+            d2.setDate(d2.getDate() + j);
+            var k2 = toDateKey(d2);
+            if (j < DEMO_LOG.length) delete log[k2];
+            else if (log[k2] === 95) {
+              delete log[k2];
+              if (s.minutesDateKey === k2 && s.todayMinutes === 95) s.todayMinutes = 0;
+            }
+          }
+          break;
+        }
+        s.studyLog = log;
+        s.demoCleaned = true;
+        return s;
+      }
+
       var state = defaultData();
 
       function loadState() {
@@ -2073,6 +2165,17 @@
                 state.studyLog = {};
                 state.minutesDateKey = todayKey;
                 if (state.todayMinutes) state.studyLog[todayKey] = state.todayMinutes;
+              }
+              /* Önceki sürümün örnek verilerini bir kez temizle */
+              if (!parsed.demoCleaned) {
+                if (!parsed.onboardingDone) {
+                  var keepTheme = state.theme;
+                  state = defaultData();
+                  state.theme = keepTheme || 'red';
+                } else {
+                  removeLegacyDemoData(state);
+                }
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               }
             }
           }
@@ -2398,6 +2501,14 @@
         updateAuthUI();
         if (!currentUser) return;
 
+        /* Örnek veriler yalnızca destek hesabında */
+        if (String(currentUser.email || '').toLowerCase() === DEMO_ACCOUNT_EMAIL && !state.demoLoaded) {
+          applyDemoContent();
+          saveState();
+          refreshPersonalStreak();
+          renderBugun();
+        }
+
         var existingProf = null;
         try {
           var pRes = await sb.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
@@ -2408,6 +2519,11 @@
           state.userName = existingProf.display_name;
           state.userTarget = existingProf.target || state.userTarget || 'İlk 10.000';
           state.myFriendCode = existingProf.friend_code || state.myFriendCode;
+          /* Eski sürümde herkese aynı örnek kod (ARK-749) verilmişti: benzersiz yeni kod ata */
+          if (state.myFriendCode === 'ARK-749') {
+            state.myFriendCode = randomFriendCode();
+            syncProfileToCloud();
+          }
           /* Buluttaki süre yalnızca bugün güncellendiyse bugüne aittir */
           var cloudDayKey = existingProf.updated_at ? toDateKey(new Date(existingProf.updated_at)) : '';
           if (cloudDayKey === getOffsetDateKey(0) && existingProf.today_minutes) {
@@ -2519,7 +2635,7 @@
       }
 
       function renderHeader() {
-        var name = state.userName || 'Mert';
+        var name = state.userName || 'Öğrenci';
         var photo = state.profilePhoto || '';
         var rankInfo = getRankInfo(state.personalStreak || 0);
         var hdrRankEl = document.getElementById('hdr-rank-title');
@@ -2551,7 +2667,7 @@
 
       function renderFriendStreakModal() {
         var friends = state.friends || [];
-        document.getElementById('my-friend-code-text').textContent = state.myFriendCode || 'ARK-749';
+        document.getElementById('my-friend-code-text').textContent = state.myFriendCode || '—';
         var maxStreak = friends.length
           ? Math.max.apply(null, friends.map(function (f) { return f.streak || 1; }))
           : 0;
@@ -3555,8 +3671,8 @@
               }
               return { name: m.name, sec: sec, running: isMe ? roomTimerRunning : m.is_timer_running, isMe: isMe };
             })
-          : (state.roomMembers || ['Mert']).map(function (name, idx) {
-              var isMe = name === (state.userName || 'Mert') || idx === 0;
+          : (state.roomMembers || []).map(function (name, idx) {
+              var isMe = name === (state.userName || 'Öğrenci') || idx === 0;
               return { name: name, sec: isMe ? roomSeconds : 0, running: isMe ? roomTimerRunning : false, isMe: isMe };
             });
 
@@ -3616,8 +3732,8 @@
       }
 
       function renderOda() {
-        document.getElementById('oda-current-name').textContent = state.roomName || 'YKS Derece Masası';
-        document.getElementById('oda-code-badge').textContent = state.roomCode || 'MST-482';
+        document.getElementById('oda-current-name').textContent = state.roomName || 'Henüz bir odada değilsin';
+        document.getElementById('oda-code-badge').textContent = state.roomCode || '—';
         updateRoomClockDisplay();
         renderRoomMembersCompact();
 
@@ -3821,7 +3937,7 @@
         if (action === 'switch-tab') {
           switchTab(target.getAttribute('data-tab'));
         } else if (action === 'open-profile') {
-          document.getElementById('prof-name-input').value = state.userName || 'Mert';
+          document.getElementById('prof-name-input').value = state.userName || 'Öğrenci';
           document.getElementById('prof-target-input').value = state.userTarget || 'İlk 10.000';
           updateProfileModalPhotoPreview();
           applyTheme(state.theme || 'red');
@@ -3837,7 +3953,7 @@
           state.theme = tPick;
           applyTheme(tPick);
         } else if (action === 'save-profile') {
-          state.userName = document.getElementById('prof-name-input').value.trim() || 'Mert';
+          state.userName = document.getElementById('prof-name-input').value.trim() || 'Öğrenci';
           state.userTarget = document.getElementById('prof-target-input').value.trim() || 'İlk 10.000';
           saveState();
           syncProfileToCloud();
@@ -3950,7 +4066,7 @@
           renderFriendStreakModal();
           document.getElementById('modal-friend-streak').classList.remove('hidden');
         } else if (action === 'copy-my-friend-code') {
-          copyToClipboard(state.myFriendCode || 'ARK-749');
+          copyToClipboard(state.myFriendCode || '—');
           showToast('Arkadaş kodun kopyalandı!');
         } else if (action === 'add-friend') {
           var fCode = document.getElementById('input-friend-code').value.trim().toUpperCase();
@@ -4309,7 +4425,7 @@
           showToast('Soru durumu güncellendi ✓');
         } else if (action === 'board-send-oda') {
           var inkUrl = document.getElementById('board-canvas').toDataURL('image/png');
-          var solverName = state.userName || 'Mert';
+          var solverName = state.userName || 'Öğrenci';
           if (sb && currentUser && state.roomId) {
             sb.from('room_questions').update({
               drawing_data: inkUrl,
@@ -4333,8 +4449,12 @@
           document.getElementById('sheet-drawing-board').classList.add('hidden');
           showToast('Çözümün odaya gönderildi 🤝');
         } else if (action === 'copy-room-code') {
-          copyToClipboard(state.roomCode || 'MST-482');
-          showToast('Oda kodu kopyalandı: ' + (state.roomCode || 'MST-482'));
+          if (!state.roomCode) {
+            showToast('Henüz bir odada değilsin: önce oda kur ya da bir odaya katıl.');
+          } else {
+            copyToClipboard(state.roomCode);
+            showToast('Oda kodu kopyalandı: ' + state.roomCode);
+          }
         } else if (action === 'toggle-create-room') {
           document.getElementById('oda-create-panel').classList.toggle('hidden');
           document.getElementById('oda-join-panel').classList.add('hidden');
@@ -4352,7 +4472,7 @@
               state.roomId = rRes.data.id;
               state.roomName = rRes.data.name;
               state.roomCode = rRes.data.code;
-              state.roomMembers = [state.userName || 'Mert'];
+              state.roomMembers = [state.userName || 'Öğrenci'];
               roomMessages = [];
               document.getElementById('input-create-room-name').value = '';
               document.getElementById('oda-create-panel').classList.add('hidden');
@@ -4365,7 +4485,7 @@
             if (sb && !currentUser) { showOnboarding('auth'); showToast('Önce bulut hesabına bağlan!'); return; }
             state.roomName = rName;
             state.roomCode = newCode;
-            state.roomMembers = [state.userName || 'Mert'];
+            state.roomMembers = [state.userName || 'Öğrenci'];
             document.getElementById('input-create-room-name').value = '';
             document.getElementById('oda-create-panel').classList.add('hidden');
             saveState();
@@ -4397,8 +4517,8 @@
             if (sb && !currentUser) { showOnboarding('auth'); showToast('Önce bulut hesabına bağlan!'); return; }
             state.roomCode = joinCode;
             state.roomName = 'Ortak Çalışma Odası (' + joinCode + ')';
-            if (state.roomMembers.indexOf(state.userName || 'Mert') === -1) {
-              state.roomMembers.push(state.userName || 'Mert');
+            if (state.roomMembers.indexOf(state.userName || 'Öğrenci') === -1) {
+              state.roomMembers.push(state.userName || 'Öğrenci');
             }
             document.getElementById('input-join-room-code').value = '';
             document.getElementById('oda-join-panel').classList.add('hidden');
@@ -4466,7 +4586,7 @@
             sb.from('room_questions').insert({
               room_id: state.roomId,
               author_id: currentUser.id,
-              author_name: state.userName || 'Mert',
+              author_name: state.userName || 'Öğrenci',
               subject: subj,
               topic: top,
               note: note,
@@ -4481,7 +4601,7 @@
           } else {
             state.roomQuestions.unshift({
               id: Date.now(),
-              author: state.userName || 'Mert',
+              author: state.userName || 'Öğrenci',
               subject: subj,
               topic: top,
               note: note,
@@ -4507,7 +4627,7 @@
             sb.from('room_questions').insert({
               room_id: state.roomId,
               author_id: currentUser.id,
-              author_name: state.userName || 'Mert',
+              author_name: state.userName || 'Öğrenci',
               subject: foundQ.subject,
               topic: foundQ.topic || 'Genel',
               note: 'Soru havuzumdan paylaşıldı, birlikte bakalım:',
@@ -4521,7 +4641,7 @@
           } else {
             state.roomQuestions.unshift({
               id: Date.now(),
-              author: state.userName || 'Mert',
+              author: state.userName || 'Öğrenci',
               subject: foundQ.subject,
               topic: foundQ.topic,
               note: 'Soru havuzumdan paylaşıldı, birlikte bakalım:',
