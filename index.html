@@ -1197,6 +1197,17 @@
               <input id="oda-input-topic" type="text" class="input-dark" placeholder="Konu (Örn: İntegral)" />
             </div>
             <textarea id="oda-input-note" rows="2" class="input-dark" placeholder="Takıldığın noktayı veya soruyu yaz..."></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:9px 12px;">
+              <span style="font-size:12px;color:var(--text-secondary);">Soru Fotoğrafı (İsteğe Bağlı)</span>
+              <label class="accent-pill" style="cursor:pointer;padding:6px 10px;font-size:11px;white-space:nowrap;">
+                🖼️ Galeriden Seç
+                <input id="oda-file-input" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <div id="oda-file-preview-wrap" class="hidden" style="position:relative;">
+              <img id="oda-file-preview" src="" alt="Soru fotoğrafı önizleme" style="width:100%;max-height:160px;object-fit:contain;border-radius:12px;background:#07070a;display:block;" />
+              <button type="button" data-action="oda-file-clear" title="Fotoğrafı kaldır" style="position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:999px;background:rgba(0,0,0,0.7);color:#fff;font-size:13px;font-weight:900;">✕</button>
+            </div>
             <button type="button" data-action="oda-share-new" class="btn-primary" style="font-size:12px;">
               🤝 Odada Paylaş
             </button>
@@ -2294,7 +2305,11 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
-          /* Safe localStorage fallback */
+          /* Tarayıcı hafızası doldu: kullanıcıyı bir kez uyar */
+          if (!saveState.warned && typeof showToast === 'function') {
+            saveState.warned = true;
+            showToast('Cihaz hafızası doldu: son değişiklik kaydedilemedi. Soru havuzundan birkaç fotoğraflı soruyu silmeyi dene.');
+          }
         }
         scheduleActivitySync();
       }
@@ -2501,6 +2516,7 @@
                 solved: !!rq.solved,
                 solvedBy: rq.solved_by || '',
                 drawingData: rq.drawing_data || '',
+                photoUrl: rq.image_url || '',
                 solutionUrl: rq.solution_url || '',
                 solutionBy: rq.solution_by || '',
                 formula: rq.subject + ' • ' + (rq.topic || 'Genel'),
@@ -3914,7 +3930,14 @@
                 '</span>' +
               '</div>' +
               (rq.note ? '<p style="font-size:12px;color:#d4d4d8;line-height:1.4;">“' + escapeHtml(rq.note) + '”</p>' : '') +
-              '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:9px 11px;font-size:12px;color:#f4f4f5;">' + escapeHtml(rq.text) + '</div>' +
+              (rq.photoUrl
+                ? '<button type="button" data-action="view-room-solution" data-url="' + escapeHtml(rq.photoUrl) + '" data-by="' + escapeHtml(rq.author || '') + '" data-kind="soru" style="display:block;padding:0;border-radius:12px;overflow:hidden;background:#07070a;border:1px solid rgba(255,255,255,0.07);">' +
+                    '<img src="' + escapeHtml(rq.photoUrl) + '" alt="Soru fotoğrafı" loading="lazy" style="width:100%;max-height:220px;object-fit:contain;display:block;" />' +
+                  '</button>'
+                : '') +
+              (rq.text && rq.text !== rq.note
+                ? '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:9px 11px;font-size:12px;color:#f4f4f5;">' + escapeHtml(rq.text) + '</div>'
+                : '') +
               (rq.solutionUrl
                 ? '<button type="button" data-action="view-room-solution" data-url="' + escapeHtml(rq.solutionUrl) + '" data-by="' + escapeHtml(rq.solutionBy || '') + '" style="display:flex;align-items:center;gap:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:12px;padding:7px;text-align:left;">' +
                     '<img src="' + escapeHtml(rq.solutionUrl) + '" alt="Çözüm" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:9px;flex-shrink:0;" />' +
@@ -4530,6 +4553,7 @@
               '2. Adım: ' + topName + ' formülünü uygulayarak bilinmeyeni yalnız bırak.',
               '3. Adım: İşlem kontrolünü tamamlayıp doğru seçeneği işaretle.'
             ],
+            hasPhoto: !!pendingNewQuestionImage,
             image: pendingNewQuestionImage || buildQuestionCardImage(fullSubj.toUpperCase(), topName, [qTxt])
           });
           document.getElementById('aq-topic').value = '';
@@ -4554,6 +4578,8 @@
           solInput.click();
         } else if (action === 'view-room-solution') {
           openSolutionViewer(target.getAttribute('data-url'), target.getAttribute('data-by'));
+        } else if (action === 'oda-file-clear') {
+          clearRoomPhoto();
         } else if (action === 'close-solution-viewer') {
           var viewer = document.getElementById('solution-viewer');
           if (viewer) viewer.remove();
@@ -4772,25 +4798,40 @@
           var subj = document.getElementById('oda-select-subject').value;
           var top = document.getElementById('oda-input-topic').value.trim() || 'Genel';
           var note = document.getElementById('oda-input-note').value.trim();
-          if (!note) {
-            showToast('Lütfen soruyu veya notunu yaz!');
+          if (!note && !pendingRoomPhotoBlob) {
+            showToast('Soruyu yaz ya da galeriden fotoğrafını seç!');
+            return;
+          }
+          if (pendingRoomPhotoBlob && !(sb && currentUser && state.roomId)) {
+            showToast('Fotoğraflı soru paylaşmak için giriş yapıp bir odaya katıl.');
             return;
           }
           if (sb && currentUser && state.roomId) {
-            sb.from('room_questions').insert({
-              room_id: state.roomId,
-              author_id: currentUser.id,
-              author_name: state.userName || 'Öğrenci',
-              subject: subj,
-              topic: top,
-              note: note,
-              question_text: note
-            }).then(function (res) {
-              if (res.error) { showToast('Soru paylaşılamadı: ' + res.error.message); return; }
-              document.getElementById('oda-input-topic').value = '';
-              document.getElementById('oda-input-note').value = '';
-              loadRoomDataFromCloud(state.roomId);
-              showToast('Soru bulut odasında paylaşıldı 🤝');
+            var shareBtn = target;
+            var photoBlob = pendingRoomPhotoBlob;
+            var shareRoomId = state.roomId;
+            shareBtn.disabled = true;
+            if (photoBlob) showToast('Fotoğraf yükleniyor…');
+            (photoBlob ? uploadRoomImage(shareRoomId, 'q', photoBlob) : Promise.resolve('')).then(function (photoUrl) {
+              if (photoBlob && !photoUrl) { shareBtn.disabled = false; showToast('Fotoğraf yüklenemedi, tekrar dene.'); return; }
+              return sb.from('room_questions').insert({
+                room_id: shareRoomId,
+                author_id: currentUser.id,
+                author_name: state.userName || 'Öğrenci',
+                subject: subj,
+                topic: top,
+                note: note,
+                question_text: note,
+                image_url: photoUrl || null
+              }).then(function (res) {
+                shareBtn.disabled = false;
+                if (res.error) { showToast('Soru paylaşılamadı, tekrar dene.'); return; }
+                document.getElementById('oda-input-topic').value = '';
+                document.getElementById('oda-input-note').value = '';
+                clearRoomPhoto();
+                loadRoomDataFromCloud(shareRoomId);
+                showToast('Soru odada paylaşıldı 🤝');
+              });
             });
           } else {
             state.roomQuestions.unshift({
@@ -4818,19 +4859,31 @@
           var foundQ = (state.questions || []).find(function (q) { return q.id === selQId; });
           if (!foundQ) return;
           if (sb && currentUser && state.roomId) {
-            sb.from('room_questions').insert({
-              room_id: state.roomId,
-              author_id: currentUser.id,
-              author_name: state.userName || 'Öğrenci',
-              subject: foundQ.subject,
-              topic: foundQ.topic || 'Genel',
-              note: 'Soru havuzumdan paylaşıldı, birlikte bakalım:',
-              question_text: foundQ.text,
-              drawing_data: foundQ.drawingData || ''
+            var poolBtn = target;
+            var poolRoomId = state.roomId;
+            var poolPhoto = (foundQ.hasPhoto && /^data:image\//.test(foundQ.image || '')) || /^data:image\/(jpeg|jpg|webp|heic|heif)/i.test(foundQ.image || '') ? foundQ.image : '';
+            poolBtn.disabled = true;
+            if (poolPhoto) showToast('Fotoğraf yükleniyor…');
+            (poolPhoto
+              ? dataUrlToJpegBlob(poolPhoto, 1600, 0.82).then(function (b) { return uploadRoomImage(poolRoomId, 'q', b); }).catch(function () { return ''; })
+              : Promise.resolve('')
+            ).then(function (photoUrl) {
+              return sb.from('room_questions').insert({
+                room_id: poolRoomId,
+                author_id: currentUser.id,
+                author_name: state.userName || 'Öğrenci',
+                subject: foundQ.subject,
+                topic: foundQ.topic || 'Genel',
+                note: 'Soru havuzumdan paylaşıldı, birlikte bakalım:',
+                question_text: foundQ.text,
+                drawing_data: foundQ.drawingData || '',
+                image_url: photoUrl || null
+              });
             }).then(function (res) {
-              if (res.error) { showToast('Soru paylaşılamadı: ' + res.error.message); return; }
-              loadRoomDataFromCloud(state.roomId);
-              showToast('Havuzdaki soru bulut odasına gönderildi 🚀');
+              poolBtn.disabled = false;
+              if (res.error) { showToast('Soru paylaşılamadı, tekrar dene.'); return; }
+              loadRoomDataFromCloud(poolRoomId);
+              showToast('Havuzdaki soru odaya gönderildi 🚀');
             });
           } else {
             state.roomQuestions.unshift({
@@ -4951,6 +5004,74 @@
         });
       }
 
+      /* data: URL'deki resmi küçültülmüş JPEG Blob'a çevirir */
+      function dataUrlToJpegBlob(dataUrl, maxSide, quality) {
+        return new Promise(function (resolve, reject) {
+          var img = new Image();
+          img.onerror = reject;
+          img.onload = function () {
+            var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            var cvs = document.createElement('canvas');
+            cvs.width = Math.max(1, Math.round(img.width * scale));
+            cvs.height = Math.max(1, Math.round(img.height * scale));
+            var c = cvs.getContext('2d');
+            c.fillStyle = '#ffffff';
+            c.fillRect(0, 0, cvs.width, cvs.height);
+            c.drawImage(img, 0, 0, cvs.width, cvs.height);
+            cvs.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('blob')); }, 'image/jpeg', quality);
+          };
+          img.src = dataUrl;
+        });
+      }
+
+      function blobToDataUrl(blob) {
+        return new Promise(function (resolve, reject) {
+          var r = new FileReader();
+          r.onerror = reject;
+          r.onload = function () { resolve(r.result); };
+          r.readAsDataURL(blob);
+        });
+      }
+
+      /* Oda klasörüne resim yükler, herkese açık bağlantıyı döndürür ('' = başarısız) */
+      async function uploadRoomImage(roomId, prefix, blob) {
+        if (!sb || !currentUser || !roomId || !blob) return '';
+        try {
+          var path = roomId + '/' + prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+          var up = await sb.storage.from('room-solutions').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (up.error) return '';
+          var pub = sb.storage.from('room-solutions').getPublicUrl(path);
+          return (pub && pub.data && pub.data.publicUrl) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      /* Odaya soru paylaşırken galeriden seçilen fotoğraf */
+      var pendingRoomPhotoBlob = null;
+      function clearRoomPhoto() {
+        pendingRoomPhotoBlob = null;
+        var inp = document.getElementById('oda-file-input');
+        if (inp) inp.value = '';
+        document.getElementById('oda-file-preview-wrap').classList.add('hidden');
+        document.getElementById('oda-file-preview').src = '';
+      }
+
+      document.getElementById('oda-file-input').addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        compressImageFile(file, 1600, 0.82).then(function (blob) {
+          pendingRoomPhotoBlob = blob;
+          return blobToDataUrl(blob);
+        }).then(function (url) {
+          document.getElementById('oda-file-preview').src = url;
+          document.getElementById('oda-file-preview-wrap').classList.remove('hidden');
+        }).catch(function () {
+          clearRoomPhoto();
+          showToast('Bu fotoğraf açılamadı, başka bir fotoğraf dene.');
+        });
+      });
+
       function openSolutionViewer(url, by) {
         if (!url) return;
         var old = document.getElementById('solution-viewer');
@@ -4999,14 +5120,17 @@
       document.getElementById('aq-file-input').addEventListener('change', function () {
         var file = this.files && this.files[0];
         if (!file) return;
-        var reader = new FileReader();
-        reader.onload = function (ev) {
-          pendingNewQuestionImage = ev.target.result;
+        /* Telefon fotoğrafları birkaç MB olabilir: tarayıcı hafızasına sığması için küçült */
+        compressImageFile(file, 1280, 0.78).then(blobToDataUrl).then(function (url) {
+          pendingNewQuestionImage = url;
           var prev = document.getElementById('aq-file-preview');
-          prev.src = pendingNewQuestionImage;
+          prev.src = url;
           prev.classList.remove('hidden');
-        };
-        reader.readAsDataURL(file);
+        }).catch(function () {
+          pendingNewQuestionImage = '';
+          document.getElementById('aq-file-preview').classList.add('hidden');
+          showToast('Bu fotoğraf açılamadı, başka bir fotoğraf dene.');
+        });
       });
 
       /* Swipe Gestures on Daily Plan Card (Left -> Next Day, Right -> Prev Day) */
