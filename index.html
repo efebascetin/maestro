@@ -148,6 +148,45 @@
       overflow: hidden;
     }
 
+    /* İkiye bölünmüş buton: Tahtada Çöz | Çözüm Yükle */
+    .split-btn {
+      display: flex;
+      border-radius: 11px;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .split-btn > button {
+      flex: 1 1 0;
+      min-width: 0;
+      font-size: 11px;
+      padding: 8px 6px;
+      border-radius: 0;
+      white-space: nowrap;
+    }
+    .split-btn > button + button {
+      border-left: 1px solid rgba(255, 255, 255, 0.28);
+    }
+
+    /* Çözüm resmi tam ekran görüntüleyici */
+    .solution-viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      background: rgba(0, 0, 0, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 18px;
+    }
+    .solution-viewer img {
+      max-width: 100%;
+      max-height: 78vh;
+      border-radius: 14px;
+      object-fit: contain;
+    }
+
     /* Haftalık gün şeridi (Günlük Plan başlığı) */
     .week-strip {
       display: grid;
@@ -701,9 +740,10 @@
           <span id="hdr-personal-streak">14 Gün</span>
           <span>🔥</span>
         </button>
-        <button type="button" data-action="open-friend-streak" class="friend-chip tabular" title="Arkadaş Serisi">
+        <button type="button" data-action="open-friend-streak" class="friend-chip tabular" title="Arkadaş Serisi" style="position:relative;">
           <span>👥</span>
           <span id="hdr-friend-streak">0 Gün</span>
+          <span id="hdr-friend-req-badge" class="hidden" style="position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #000;">1</span>
         </button>
       </div>
     </header>
@@ -1078,7 +1118,7 @@
           </div>
 
           <div id="oda-join-panel" class="hidden" style="background:#07070a;border:1px solid var(--accent-border);border-radius:14px;padding:10px;display:flex;gap:8px;">
-            <input id="input-join-room-code" type="text" class="input-dark" placeholder="Oda Kodu (Örn: MST-742)" style="text-transform:uppercase;" />
+            <input id="input-join-room-code" type="text" class="input-dark" placeholder="Oda kodu (Örn: Q4M8T)" maxlength="8" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:0.1em;font-weight:800;" />
             <button type="button" data-action="confirm-join-room" class="btn-primary" style="font-size:12px;padding:9px 14px;white-space:nowrap;">
               Katıl →
             </button>
@@ -1171,6 +1211,7 @@
         </div>
 
         <div id="oda-feed-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <input id="room-solution-input" type="file" accept="image/*" class="hidden" />
       </section>
     </main>
 
@@ -1439,11 +1480,18 @@
         </div>
 
         <div style="display:flex;gap:6px;margin-top:2px;">
-          <input id="input-friend-code" type="text" class="input-dark" placeholder="Arkadaş Kodu (Örn: ARK-315)" style="flex:1;padding:9px 10px;font-size:12px;text-transform:uppercase;" />
+          <input id="input-friend-code" type="text" class="input-dark tabular" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Kod: K7P3Q" style="flex:1;padding:9px 10px;font-size:13px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;" />
           <button type="button" data-action="add-friend" class="btn-primary" style="padding:9px 14px;font-size:12px;white-space:nowrap;">
-            + Ekle
+            İstek Gönder
           </button>
         </div>
+        <span style="font-size:10px;color:var(--text-secondary);line-height:1.4;">Kodunu yalnızca eklemek istediğin kişiyle paylaş. Arkadaşın isteği onaylayınca birbirinizin adını ve serisini görürsünüz.</span>
+      </div>
+
+      <!-- Bana gelen bekleyen arkadaşlık istekleri -->
+      <div id="friend-requests-box" class="hidden" style="background:#07070a;border:1px solid var(--accent-border);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+        <span style="font-size:9px;font-weight:900;letter-spacing:0.06em;color:var(--accent-bright);">ARKADAŞLIK İSTEKLERİ</span>
+        <div id="friend-requests-list" style="display:flex;flex-direction:column;gap:6px;"></div>
       </div>
 
       <div class="plan-hero-card" style="text-align:center;padding:13px;">
@@ -1918,7 +1966,7 @@
           userName: 'Mert',
           userTarget: 'İlk 10.000',
           profilePhoto: '',
-          myFriendCode: 'ARK-749',
+          myFriendCode: '',
           theme: 'red',
           personalStreak: 14,
           friends: [
@@ -2054,10 +2102,6 @@
         };
       }
 
-      function randomFriendCode() {
-        return 'ARK-' + String(Math.floor(100 + Math.random() * 900));
-      }
-
       /* Yeni kullanıcı: tüm alanlar boş başlar, kullanıcı kendisi doldurur */
       function defaultData() {
         var todayKey = getOffsetDateKey(0);
@@ -2068,8 +2112,9 @@
           userName: '',
           userTarget: '',
           profilePhoto: '',
-          myFriendCode: randomFriendCode(),
-          theme: 'red',
+          myFriendCode: '',
+          friendRequests: [],
+          theme: 'blue',
           personalStreak: 0,
           friends: [],
           todayMinutes: 0,
@@ -2112,7 +2157,7 @@
         s.roomQuestions = (s.roomQuestions || []).filter(function (q) { return !(q.id === 501 && q.author === 'Zeynep'); });
         s.friends = (s.friends || []).filter(function (f) { return !((f.code === 'ARK-214' && f.name === 'Zeynep') || (f.code === 'ARK-583' && f.name === 'Emre')); });
         if (s.roomCode === 'MST-482' && !s.roomId) { s.roomCode = ''; s.roomName = ''; s.roomMembers = []; }
-        if (s.myFriendCode === 'ARK-749') s.myFriendCode = randomFriendCode();
+        if (/^ARK-/.test(s.myFriendCode || '')) s.myFriendCode = '';
 
         /* Örnek çalışma geçmişi: art arda 13 gün bu dakikalar (+ ertesi gün 95 dk) */
         var DEMO_LOG = [110, 95, 150, 80, 130, 175, 90, 140, 60, 185, 120, 210, 160];
@@ -2169,9 +2214,7 @@
               /* Önceki sürümün örnek verilerini bir kez temizle */
               if (!parsed.demoCleaned) {
                 if (!parsed.onboardingDone) {
-                  var keepTheme = state.theme;
                   state = defaultData();
-                  state.theme = keepTheme || 'red';
                 } else {
                   removeLegacyDemoData(state);
                 }
@@ -2282,20 +2325,35 @@
             id: currentUser.id,
             display_name: state.userName || 'Öğrenci',
             target: state.userTarget || 'İlk 10.000',
-            friend_code: state.myFriendCode || ('ARK-' + Math.floor(100 + Math.random() * 899)),
             personal_streak: state.personalStreak || 0,
             today_minutes: state.todayMinutes || 0,
             updated_at: new Date().toISOString()
           }, { onConflict: 'id' });
         } catch (e) {}
+        await refreshMyFriendCode();
       }
 
+      /* Arkadaş kodu sunucuda üretilir (5 karakter, harf + rakam); yalnızca sahibi görebilir */
+      async function refreshMyFriendCode() {
+        if (!sb || !currentUser) return;
+        try {
+          var res = await sb.rpc('get_my_friend_code');
+          if (!res.error && res.data) {
+            state.myFriendCode = res.data;
+            saveState();
+            var codeEl = document.getElementById('my-friend-code-text');
+            if (codeEl) codeEl.textContent = res.data;
+          }
+        } catch (e) {}
+      }
+
+      /* Arkadaşlar (yalnızca kabul edilmiş istekler) + bana gelen bekleyen istekler */
       async function loadFriendsFromCloud() {
         if (!sb || !currentUser) return;
         try {
           var res = await sb
             .from('friendships')
-            .select('id, friend_id, friend:profiles!friendships_friend_id_fkey(id, display_name, friend_code, personal_streak, today_minutes)')
+            .select('id, friend_id, friend:profiles!friendships_friend_id_fkey(id, display_name, personal_streak, today_minutes)')
             .eq('user_id', currentUser.id);
           if (res.data) {
             state.friends = res.data.filter(function (r) { return r.friend; }).map(function (r) {
@@ -2303,14 +2361,26 @@
                 id: r.id,
                 profileId: r.friend.id,
                 name: r.friend.display_name,
-                code: r.friend.friend_code,
-                streak: r.friend.personal_streak || 1,
+                streak: r.friend.personal_streak || 0,
                 todayMins: r.friend.today_minutes || 0
               };
             });
-            saveState();
-            renderHeader();
           }
+          var reqRes = await sb
+            .from('friend_requests')
+            .select('id, sender_id, created_at, sender:profiles!friend_requests_sender_id_fkey(display_name)')
+            .eq('recipient_id', currentUser.id)
+            .eq('status', 'pending')
+            .order('created_at', { ascending: false });
+          if (reqRes.data) {
+            state.friendRequests = reqRes.data.map(function (r) {
+              return { id: r.id, senderId: r.sender_id, name: (r.sender && r.sender.display_name) || 'Bir kullanıcı' };
+            });
+          }
+          saveState();
+          renderHeader();
+          var modal = document.getElementById('modal-friend-streak');
+          if (modal && !modal.classList.contains('hidden')) renderFriendStreakModal();
         } catch (e) {}
       }
 
@@ -2384,6 +2454,8 @@
                 solved: !!rq.solved,
                 solvedBy: rq.solved_by || '',
                 drawingData: rq.drawing_data || '',
+                solutionUrl: rq.solution_url || '',
+                solutionBy: rq.solution_by || '',
                 formula: rq.subject + ' • ' + (rq.topic || 'Genel'),
                 steps: ['1. Adım: Verilenleri analiz et.', '2. Adım: İlgili formülü uygula.'],
                 image: rq.image_url || buildQuestionCardImage('ODA SORUSU • ' + String(rq.subject || 'YKS').toUpperCase(), rq.topic || 'Soru', [rq.question_text])
@@ -2493,6 +2565,18 @@
               showToast('🫵 ' + (payload.new.sender_name || 'Bir arkadaşın') + ' seni çalışmaya dürttü!');
             }
           })
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_requests', filter: 'recipient_id=eq.' + currentUser.id }, function () {
+            loadFriendsFromCloud().then(function () {
+              showToast('🤝 Yeni arkadaşlık isteğin var! Sağ üstteki 👥 kutusuna dokun.');
+            });
+          })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: 'recipient_id=eq.' + currentUser.id }, function () {
+            loadFriendsFromCloud();
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: 'user_id=eq.' + currentUser.id }, function (payload) {
+            loadFriendsFromCloud();
+            if (payload.eventType === 'INSERT') showToast('🤝 Yeni bir arkadaşın var!');
+          })
           .subscribe();
       }
 
@@ -2511,19 +2595,13 @@
 
         var existingProf = null;
         try {
-          var pRes = await sb.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
+          var pRes = await sb.from('profiles').select('id, display_name, target, personal_streak, today_minutes, updated_at').eq('id', currentUser.id).maybeSingle();
           existingProf = pRes.data || null;
         } catch (e) {}
 
         if (existingProf && existingProf.display_name && existingProf.display_name !== 'Öğrenci') {
           state.userName = existingProf.display_name;
           state.userTarget = existingProf.target || state.userTarget || 'İlk 10.000';
-          state.myFriendCode = existingProf.friend_code || state.myFriendCode;
-          /* Eski sürümde herkese aynı örnek kod (ARK-749) verilmişti: benzersiz yeni kod ata */
-          if (state.myFriendCode === 'ARK-749') {
-            state.myFriendCode = randomFriendCode();
-            syncProfileToCloud();
-          }
           /* Buluttaki süre yalnızca bugün güncellendiyse bugüne aittir */
           var cloudDayKey = existingProf.updated_at ? toDateKey(new Date(existingProf.updated_at)) : '';
           if (cloudDayKey === getOffsetDateKey(0) && existingProf.today_minutes) {
@@ -2542,6 +2620,7 @@
           hideOnboarding();
         }
 
+        await refreshMyFriendCode();
         await loadFriendsFromCloud();
         subscribeToNudgeRealtime();
         if (state.roomId) {
@@ -2663,6 +2742,12 @@
           ? Math.max.apply(null, state.friends.map(function (f) { return f.streak || 1; }))
           : 0;
         document.getElementById('hdr-friend-streak').textContent = maxFriendStreak + ' Gün';
+        var reqBadge = document.getElementById('hdr-friend-req-badge');
+        var reqCount = (state.friendRequests || []).length;
+        if (reqBadge) {
+          reqBadge.textContent = reqCount > 9 ? '9+' : String(reqCount);
+          reqBadge.classList.toggle('hidden', !reqCount);
+        }
       }
 
       function renderFriendStreakModal() {
@@ -2673,9 +2758,29 @@
           : 0;
         document.getElementById('friend-streak-hero-days').textContent = maxStreak + ' Gün 🔥';
 
+        var requests = state.friendRequests || [];
+        document.getElementById('friend-requests-box').classList.toggle('hidden', !requests.length);
+        document.getElementById('friend-requests-list').innerHTML = requests.map(function (r) {
+          return (
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:13px;padding:9px 11px;">' +
+              '<div style="min-width:0;">' +
+                '<strong style="font-size:13px;color:#fff;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(r.name) + '</strong>' +
+                '<span style="font-size:10px;color:var(--text-secondary);">seni arkadaş olarak eklemek istiyor</span>' +
+              '</div>' +
+              '<div style="display:flex;gap:5px;flex-shrink:0;">' +
+                '<button type="button" data-action="friend-req-accept" data-req-id="' + r.id + '" class="btn-primary" style="padding:7px 11px;font-size:11px;">Kabul Et</button>' +
+                '<button type="button" data-action="friend-req-decline" data-req-id="' + r.id + '" class="btn-secondary" style="padding:7px 10px;font-size:11px;">Reddet</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
         var listEl = document.getElementById('friend-streak-list');
         if (!friends.length) {
-          listEl.innerHTML = '<div style="text-align:center;padding:14px;font-size:12px;color:var(--text-secondary);">Henüz ekli arkadaşın yok. Yukarıdan kod girerek arkadaşını ekle!</div>';
+          listEl.innerHTML = '<div style="text-align:center;padding:14px;font-size:12px;color:var(--text-secondary);">' +
+            (currentUser ? 'Henüz arkadaşın yok. Arkadaşının kodunu girip istek gönder!' : 'Arkadaş eklemek için önce hesabınla giriş yap.') +
+            '</div>';
+          renderHeader();
           return;
         }
         listEl.innerHTML = friends.map(function (f) {
@@ -2684,14 +2789,13 @@
               '<div>' +
                 '<div style="display:flex;align-items:center;gap:6px;">' +
                   '<strong style="font-size:13px;color:#fff;">' + escapeHtml(f.name) + '</strong>' +
-                  '<span class="accent-pill" style="font-size:9px;padding:2px 6px;">' + escapeHtml(f.code || 'ARK-100') + '</span>' +
                 '</div>' +
                 '<span style="font-size:11px;color:var(--text-secondary);">Bugün: ' + (f.todayMins || 0) + ' dk odak</span>' +
               '</div>' +
               '<div style="display:flex;align-items:center;gap:6px;">' +
                 '<span class="accent-pill" style="font-size:11px;">' + (f.streak || 1) + ' Gün 🔥</span>' +
                 '<button type="button" data-action="nudge-one-friend" data-friend-name="' + escapeHtml(f.name) + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" style="width:28px;height:28px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-border);font-size:13px;display:inline-flex;align-items:center;justify-content:center;" title="Arkadaşı Dürt">🫵</button>' +
-                '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" style="color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 6px;" title="Arkadaşı Çıkar">✕</button>' +
+                '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" style="color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 6px;" title="Arkadaşı Çıkar">✕</button>' +
               '</div>' +
             '</div>'
           );
@@ -3648,13 +3752,12 @@
       async function syncRoomMemberTimerToCloud(isRunning) {
         if (!sb || !currentUser || !state.roomId) return;
         try {
-          await sb.from('room_members').upsert({
-            room_id: state.roomId,
-            user_id: currentUser.id,
+          /* Üyelik oda kurulurken ya da join_room ile oluşur; burada yalnızca güncellenir */
+          await sb.from('room_members').update({
             is_timer_running: !!isRunning,
             study_seconds: Math.max(0, Math.floor(roomSeconds)),
             last_seen_at: new Date().toISOString()
-          }, { onConflict: 'room_id,user_id' });
+          }).eq('room_id', state.roomId).eq('user_id', currentUser.id);
         } catch (e) {}
       }
 
@@ -3765,8 +3868,20 @@
               '</div>' +
               (rq.note ? '<p style="font-size:12px;color:#d4d4d8;line-height:1.4;">“' + escapeHtml(rq.note) + '”</p>' : '') +
               '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:9px 11px;font-size:12px;color:#f4f4f5;">' + escapeHtml(rq.text) + '</div>' +
+              (rq.solutionUrl
+                ? '<button type="button" data-action="view-room-solution" data-url="' + escapeHtml(rq.solutionUrl) + '" data-by="' + escapeHtml(rq.solutionBy || '') + '" style="display:flex;align-items:center;gap:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:12px;padding:7px;text-align:left;">' +
+                    '<img src="' + escapeHtml(rq.solutionUrl) + '" alt="Çözüm" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:9px;flex-shrink:0;" />' +
+                    '<span style="min-width:0;">' +
+                      '<strong style="font-size:12px;color:#6ee7b7;display:block;">📷 Çözüm yüklendi</strong>' +
+                      '<span style="font-size:10px;color:var(--text-secondary);">' + escapeHtml(rq.solutionBy || 'Oda') + ' • büyütmek için dokun</span>' +
+                    '</span>' +
+                  '</button>'
+                : '') +
               '<div style="display:flex;gap:6px;">' +
-                '<button type="button" data-action="open-room-board" data-rqid="' + rq.id + '" class="btn-primary" style="flex:1;font-size:11px;padding:8px 10px;border-radius:11px;">✏️ Tahtada Çöz</button>' +
+                '<div class="split-btn" style="flex:1;">' +
+                  '<button type="button" data-action="open-room-board" data-rqid="' + rq.id + '" class="btn-primary">✏️ Tahtada Çöz</button>' +
+                  '<button type="button" data-action="upload-room-solution" data-rqid="' + rq.id + '" class="btn-primary">📷 Çözüm Yükle</button>' +
+                '</div>' +
                 '<button type="button" data-action="save-room-to-pool" data-rqid="' + rq.id + '" class="btn-secondary" style="font-size:11px;padding:8px 10px;border-radius:11px;">+ Havuza Ekle</button>' +
               '</div>' +
             '</div>'
@@ -4051,7 +4166,17 @@
           sb.auth.signOut().then(function () {
             currentUser = null;
             state.onboardingDone = false;
+            /* Hesaba bağlı bilgiler bu cihazda kalmasın */
+            state.friends = [];
+            state.friendRequests = [];
+            state.myFriendCode = '';
+            state.roomId = null;
+            state.roomName = '';
+            state.roomCode = '';
+            state.roomMembers = [];
+            state.roomQuestions = [];
             saveState();
+            renderHeader();
             if (roomChannel) { sb.removeChannel(roomChannel); roomChannel = null; }
             if (nudgeChannel) { sb.removeChannel(nudgeChannel); nudgeChannel = null; }
             updateAuthUI();
@@ -4066,54 +4191,73 @@
           renderFriendStreakModal();
           document.getElementById('modal-friend-streak').classList.remove('hidden');
         } else if (action === 'copy-my-friend-code') {
-          copyToClipboard(state.myFriendCode || '—');
-          showToast('Arkadaş kodun kopyalandı!');
+          if (!state.myFriendCode || !currentUser) {
+            showToast('Arkadaş kodun, hesabınla giriş yapınca oluşur.');
+          } else {
+            copyToClipboard(state.myFriendCode);
+            showToast('Arkadaş kodun kopyalandı: ' + state.myFriendCode);
+          }
         } else if (action === 'add-friend') {
-          var fCode = document.getElementById('input-friend-code').value.trim().toUpperCase();
-          if (!fCode) {
-            showToast('Lütfen arkadaş kodunu gir!');
+          var fInput = document.getElementById('input-friend-code');
+          var fCode = fInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (!sb || !currentUser) {
+            if (sb) showOnboarding('auth');
+            showToast('Arkadaş eklemek için önce hesabınla giriş yap.');
             return;
           }
-          if (sb && currentUser) {
-            sb.from('profiles').select('id, display_name, friend_code, personal_streak, today_minutes').eq('friend_code', fCode).maybeSingle().then(async function (res) {
-              if (res.data) {
-                if (res.data.id === currentUser.id) { showToast('Kendi kodunu ekleyemezsin!'); return; }
-                var ins = await sb.from('friendships').insert({ user_id: currentUser.id, friend_id: res.data.id }).select().single();
-                if (ins.error) { showToast('Zaten arkadaş listende!'); return; }
-                document.getElementById('input-friend-code').value = '';
-                await loadFriendsFromCloud();
-                renderFriendStreakModal();
-                showToast(res.data.display_name + ' arkadaş olarak eklendi 🤝');
-              } else {
-                showToast('Bu koda sahip bulut kullanıcısı bulunamadı');
-              }
-            });
-          } else {
-            state.friends.push({
-              id: Date.now(),
-              name: 'Öğrenci ' + fCode.slice(-3),
-              code: fCode,
-              streak: Math.floor(Math.random() * 8) + 2,
-              todayMins: 65
-            });
-            document.getElementById('input-friend-code').value = '';
-            saveState();
-            renderFriendStreakModal();
-            showToast('Arkadaş listeye eklendi 🤝');
+          if (!/^[A-Z0-9]{5}$/.test(fCode)) {
+            showToast('Arkadaş kodu 5 karakter olmalı (harf ve rakam).');
+            return;
           }
-        } else if (action === 'del-friend') {
-          var delFid = Number(target.getAttribute('data-friend-id'));
-          if (sb && currentUser) {
-            sb.from('friendships').delete().eq('id', delFid).eq('user_id', currentUser.id).then(function () {
-              state.friends = (state.friends || []).filter(function (f) { return f.id !== delFid; });
-              saveState();
+          if (fCode === state.myFriendCode) {
+            showToast('Kendi kodunu ekleyemezsin!');
+            return;
+          }
+          sb.rpc('send_friend_request', { p_code: fCode }).then(async function (res) {
+            if (res.error) { showToast('İstek gönderilemedi, tekrar dene.'); return; }
+            var st = res.data && res.data.status;
+            if (st === 'sent') {
+              fInput.value = '';
+              showToast('Arkadaşlık isteği gönderildi ✓ Onaylanınca listende görünecek.');
+            } else if (st === 'accepted') {
+              fInput.value = '';
+              await loadFriendsFromCloud();
               renderFriendStreakModal();
-            });
-          } else {
-            state.friends = (state.friends || []).filter(function (f) { return f.id !== delFid; });
-            saveState();
+              showToast((res.data.name || 'Arkadaşın') + ' ile artık arkadaşsınız 🤝');
+            } else if (st === 'already_pending') {
+              showToast('Bu kişiye zaten istek gönderdin, onay bekleniyor.');
+            } else if (st === 'already_friends') {
+              showToast('Bu kişi zaten arkadaş listende.');
+            } else if (st === 'self') {
+              showToast('Kendi kodunu ekleyemezsin!');
+            } else {
+              showToast('Bu koda sahip bir kullanıcı bulunamadı.');
+            }
+          });
+        } else if (action === 'friend-req-accept' || action === 'friend-req-decline') {
+          if (!sb || !currentUser) return;
+          var reqId = Number(target.getAttribute('data-req-id'));
+          var accept = action === 'friend-req-accept';
+          target.disabled = true;
+          sb.rpc('respond_friend_request', { p_request_id: reqId, p_accept: accept }).then(async function (res) {
+            if (res.error) { target.disabled = false; showToast('İşlem yapılamadı, tekrar dene.'); return; }
+            state.friendRequests = (state.friendRequests || []).filter(function (r) { return r.id !== reqId; });
+            await loadFriendsFromCloud();
             renderFriendStreakModal();
-          }
+            var who = (res.data && res.data.name) || 'Arkadaşın';
+            showToast(accept ? (who + ' ile artık arkadaşsınız 🤝') : 'İstek reddedildi.');
+          });
+        } else if (action === 'del-friend') {
+          var delPid = target.getAttribute('data-friend-profile-id') || '';
+          var delName = target.getAttribute('data-friend-name') || 'Bu kişi';
+          if (!sb || !currentUser || !delPid) return;
+          if (!window.confirm(delName + ' arkadaş listenden çıkarılsın mı?')) return;
+          sb.rpc('remove_friend', { p_friend: delPid }).then(async function (res) {
+            if (res.error) { showToast('Arkadaş çıkarılamadı, tekrar dene.'); return; }
+            await loadFriendsFromCloud();
+            renderFriendStreakModal();
+            showToast(delName + ' arkadaş listenden çıkarıldı.');
+          });
         } else if (action === 'nudge-one-friend') {
           var nfName = target.getAttribute('data-friend-name') || 'Arkadaşın';
           var nfPid = target.getAttribute('data-friend-profile-id') || '';
@@ -4349,6 +4493,21 @@
           openDrawingBoard('pool', Number(target.getAttribute('data-qid')));
         } else if (action === 'open-room-board') {
           openDrawingBoard('room', Number(target.getAttribute('data-rqid')));
+        } else if (action === 'upload-room-solution') {
+          if (!sb || !currentUser || !state.roomId) {
+            if (sb && !currentUser) showOnboarding('auth');
+            showToast('Çözüm yüklemek için giriş yapıp bir odaya katıl.');
+            return;
+          }
+          pendingSolutionRqid = Number(target.getAttribute('data-rqid'));
+          var solInput = document.getElementById('room-solution-input');
+          solInput.value = '';
+          solInput.click();
+        } else if (action === 'view-room-solution') {
+          openSolutionViewer(target.getAttribute('data-url'), target.getAttribute('data-by'));
+        } else if (action === 'close-solution-viewer') {
+          var viewer = document.getElementById('solution-viewer');
+          if (viewer) viewer.remove();
         } else if (action === 'board-zoom-in') {
           boardZoom = Math.min(3.2, Number((boardZoom + 0.25).toFixed(2)));
           applyBoardTransform();
@@ -4463,69 +4622,55 @@
           document.getElementById('oda-create-panel').classList.add('hidden');
         } else if (action === 'confirm-create-room') {
           var rName = document.getElementById('input-create-room-name').value.trim() || 'YKS Odak Odası';
-          var newCode = 'MST-' + Math.floor(100 + Math.random() * 899);
-          if (sb && currentUser) {
-            syncProfileToCloud().then(async function () {
-              var rRes = await sb.from('study_rooms').insert({ code: newCode, name: rName, created_by: currentUser.id }).select().single();
-              if (rRes.error) { showToast('Oda kurulamadı: ' + rRes.error.message); return; }
-              await sb.from('room_members').upsert({ room_id: rRes.data.id, user_id: currentUser.id }, { onConflict: 'room_id,user_id' });
-              state.roomId = rRes.data.id;
-              state.roomName = rRes.data.name;
-              state.roomCode = rRes.data.code;
-              state.roomMembers = [state.userName || 'Öğrenci'];
-              roomMessages = [];
-              document.getElementById('input-create-room-name').value = '';
-              document.getElementById('oda-create-panel').classList.add('hidden');
-              saveState();
-              await loadRoomDataFromCloud(state.roomId);
-              subscribeToRoomRealtime(state.roomId);
-              showToast('Bulut odası kuruldu! Kod: ' + newCode);
-            });
-          } else {
-            if (sb && !currentUser) { showOnboarding('auth'); showToast('Önce bulut hesabına bağlan!'); return; }
-            state.roomName = rName;
-            state.roomCode = newCode;
+          if (!sb || !currentUser) {
+            if (sb) showOnboarding('auth');
+            showToast('Oda kurmak için önce hesabınla giriş yap.');
+            return;
+          }
+          syncProfileToCloud().then(async function () {
+            /* Oda kodu sunucuda üretilir: 5 karakter, benzersiz */
+            var rRes = await sb.from('study_rooms').insert({ name: rName, created_by: currentUser.id }).select().single();
+            if (rRes.error) { showToast('Oda kurulamadı, tekrar dene.'); return; }
+            var mRes = await sb.from('room_members').upsert({ room_id: rRes.data.id, user_id: currentUser.id }, { onConflict: 'room_id,user_id' });
+            if (mRes.error) { showToast('Odaya katılınamadı, tekrar dene.'); return; }
+            state.roomId = rRes.data.id;
+            state.roomName = rRes.data.name;
+            state.roomCode = rRes.data.code;
             state.roomMembers = [state.userName || 'Öğrenci'];
+            roomMessages = [];
             document.getElementById('input-create-room-name').value = '';
             document.getElementById('oda-create-panel').classList.add('hidden');
             saveState();
-            renderOda();
-            showToast('Oda kuruldu! Kod: ' + newCode);
-          }
+            await loadRoomDataFromCloud(state.roomId);
+            subscribeToRoomRealtime(state.roomId);
+            showToast('Oda kuruldu! Kod: ' + rRes.data.code + ' (Arkadaşlarınla paylaş)');
+          });
         } else if (action === 'confirm-join-room') {
-          var joinCode = document.getElementById('input-join-room-code').value.trim().toUpperCase();
+          var joinCode = document.getElementById('input-join-room-code').value.trim().toUpperCase().replace(/\s+/g, '');
           if (!joinCode) {
             showToast('Lütfen oda kodunu gir!');
             return;
           }
-          if (sb && currentUser) {
-            syncProfileToCloud().then(async function () {
-              var findRes = await sb.from('study_rooms').select('*').eq('code', joinCode).maybeSingle();
-              if (!findRes.data) { showToast('Oda bulunamadı: ' + joinCode); return; }
-              await sb.from('room_members').upsert({ room_id: findRes.data.id, user_id: currentUser.id }, { onConflict: 'room_id,user_id' });
-              state.roomId = findRes.data.id;
-              state.roomName = findRes.data.name;
-              state.roomCode = findRes.data.code;
-              document.getElementById('input-join-room-code').value = '';
-              document.getElementById('oda-join-panel').classList.add('hidden');
-              saveState();
-              await loadRoomDataFromCloud(state.roomId);
-              subscribeToRoomRealtime(state.roomId);
-              showToast(joinCode + ' odasına katıldın 🔗');
-            });
-          } else {
-            if (sb && !currentUser) { showOnboarding('auth'); showToast('Önce bulut hesabına bağlan!'); return; }
-            state.roomCode = joinCode;
-            state.roomName = 'Ortak Çalışma Odası (' + joinCode + ')';
-            if (state.roomMembers.indexOf(state.userName || 'Öğrenci') === -1) {
-              state.roomMembers.push(state.userName || 'Öğrenci');
-            }
+          if (!sb || !currentUser) {
+            if (sb) showOnboarding('auth');
+            showToast('Odaya katılmak için önce hesabınla giriş yap.');
+            return;
+          }
+          syncProfileToCloud().then(async function () {
+            var jRes = await sb.rpc('join_room', { p_code: joinCode });
+            if (jRes.error) { showToast('Odaya katılınamadı, tekrar dene.'); return; }
+            if (!jRes.data || jRes.data.status !== 'joined') { showToast('Bu koda sahip bir oda bulunamadı: ' + joinCode); return; }
+            state.roomId = jRes.data.id;
+            state.roomName = jRes.data.name;
+            state.roomCode = jRes.data.code;
+            roomMessages = [];
             document.getElementById('input-join-room-code').value = '';
             document.getElementById('oda-join-panel').classList.add('hidden');
             saveState();
-            renderOda();
-            showToast(joinCode + ' odasına katıldın 🔗');
-          }
+            await loadRoomDataFromCloud(state.roomId);
+            subscribeToRoomRealtime(state.roomId);
+            showToast((jRes.data.name || joinCode) + ' odasına katıldın 🔗');
+          });
         } else if (action === 'oda-send-chat') {
           var chatInp = document.getElementById('oda-chat-input');
           var bodyTxt = chatInp.value.trim();
@@ -4728,6 +4873,78 @@
           img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
+      });
+
+      /* ---------- Oda sorusuna galeriden çözüm resmi yükleme ---------- */
+      var pendingSolutionRqid = null;
+
+      function compressImageFile(file, maxSide, quality) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = function (ev) {
+            var img = new Image();
+            img.onerror = reject;
+            img.onload = function () {
+              var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+              var cvs = document.createElement('canvas');
+              cvs.width = Math.max(1, Math.round(img.width * scale));
+              cvs.height = Math.max(1, Math.round(img.height * scale));
+              var c = cvs.getContext('2d');
+              c.fillStyle = '#ffffff';
+              c.fillRect(0, 0, cvs.width, cvs.height);
+              c.drawImage(img, 0, 0, cvs.width, cvs.height);
+              cvs.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('blob')); }, 'image/jpeg', quality);
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function openSolutionViewer(url, by) {
+        if (!url) return;
+        var old = document.getElementById('solution-viewer');
+        if (old) old.remove();
+        var wrap = document.createElement('div');
+        wrap.id = 'solution-viewer';
+        wrap.className = 'solution-viewer';
+        wrap.setAttribute('data-action', 'close-solution-viewer');
+        wrap.innerHTML =
+          '<img src="' + escapeHtml(url) + '" alt="Çözüm" />' +
+          '<span style="font-size:12px;color:#d4d4d8;">📷 ' + escapeHtml(by || 'Oda') + ' tarafından yüklendi</span>' +
+          '<button type="button" data-action="close-solution-viewer" class="btn-secondary" style="padding:9px 18px;font-size:12px;">Kapat</button>';
+        document.body.appendChild(wrap);
+      }
+
+      document.getElementById('room-solution-input').addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        var rqid = pendingSolutionRqid;
+        pendingSolutionRqid = null;
+        if (!file || !rqid || !sb || !currentUser || !state.roomId) return;
+        if (!/^image\//.test(file.type)) { showToast('Lütfen bir resim seç.'); return; }
+        var roomIdAtStart = state.roomId;
+        showToast('Çözüm yükleniyor…');
+        compressImageFile(file, 1600, 0.82).then(async function (blob) {
+          var path = roomIdAtStart + '/' + rqid + '-' + Date.now() + '.jpg';
+          var up = await sb.storage.from('room-solutions').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (up.error) { showToast('Çözüm yüklenemedi, tekrar dene.'); return; }
+          var pub = sb.storage.from('room-solutions').getPublicUrl(path);
+          var url = pub && pub.data && pub.data.publicUrl;
+          var who = state.userName || 'Öğrenci';
+          var upd = await sb.from('room_questions').update({
+            solution_url: url,
+            solution_by: who,
+            solution_by_id: currentUser.id,
+            solved: true,
+            solved_by: who
+          }).eq('id', rqid);
+          if (upd.error) { showToast('Çözüm kaydedilemedi, tekrar dene.'); return; }
+          await loadRoomDataFromCloud(roomIdAtStart);
+          showToast('Çözüm yüklendi ✓ Odadaki herkes görebilir.');
+        }).catch(function () {
+          showToast('Resim okunamadı, başka bir resim dene.');
+        });
       });
 
       document.getElementById('aq-file-input').addEventListener('change', function () {
