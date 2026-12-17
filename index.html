@@ -12,6 +12,7 @@
   <!-- App icons (PNG files in icons/) -->
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
 
   <title>Maestro — YKS & Kişisel Analiz</title>
   <meta name="claude:search" content="Maestro, YKS'ye hazırlanan öğrenciler için mobil öncelikli bir çalışma takip uygulaması. YKS geri sayımı, günlük görev planı, Pomodoro zamanlayıcı, günlük ve haftalık karne, deneme net grafiği, takvim, yanlış soru havuzu ve çizim tahtası içerir. Siyah zemin üzerine kırmızı vurgulu, cam efektli koyu bir arayüzü var. Ders çalışma planlayıcısı, sınav hazırlık asistanı." />
@@ -4574,6 +4575,12 @@
       /* İlk kez açan kişi ana sayfayı (örnek verileri) görmeden doğrudan giriş ekranıyla karşılaşsın */
       if (!state.onboardingDone) showOnboarding('auth');
       initSupabaseSession();
+      /* Uygulamanın telefona yüklenebilmesi için service worker (yalnızca gerçek web adresinde) */
+      try {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude\.ai$|claudeusercontent|anthropic/.test(location.hostname)) {
+          navigator.serviceWorker.register('sw.js').catch(function () {});
+        }
+      } catch (e) {}
     });
   </script>
 </body>
