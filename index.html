@@ -2281,6 +2281,7 @@
           }
         }
         scheduleActivitySync();
+        scheduleUserDataPush();
       }
 
       /* Ortak arkadaş serisi için: gün gün tamamlanan görev sayısını buluta gönder (son 60 gün) */
@@ -2630,6 +2631,221 @@
           .subscribe();
       }
 
+      /* =========================================================
+         CİHAZLAR ARASI EŞİTLEME (user_data tablosu)
+         Görevler, hatırlatıcılar, denemeler, soru havuzu, çalışma geçmişi,
+         profil fotoğrafı ve tema hesapla birlikte buluta gider.
+         Çakışmada üç yönlü birleştirme: son eşitlemeden beri hangi cihaz
+         neyi eklediyse/sildiyse/değiştirdiyse o korunur.
+         ========================================================= */
+      var SYNC_META_KEY = 'maestro_sync_meta_v1';
+      var SYNC_LIST_KEYS = ['tasks', 'reminders', 'exams', 'questions'];
+      var SYNC_SCALAR_KEYS = ['profilePhoto', 'theme'];
+      var userDataPushTimer = null;
+      var userDataBusy = false;
+      var userDataLastPull = 0;
+      var userDataAvailable = true;
+
+      function syncHash(str) {
+        var h = 5381;
+        for (var i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) | 0; }
+        return (h >>> 0).toString(36) + ':' + str.length;
+      }
+      function stableStr(v) {
+        if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+        if (Array.isArray(v)) return '[' + v.map(stableStr).join(',') + ']';
+        return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + stableStr(v[k]); }).join(',') + '}';
+      }
+      function normalizeSyncedData(d) {
+        d = d || {};
+        var n = {};
+        SYNC_LIST_KEYS.forEach(function (k) { n[k] = Array.isArray(d[k]) ? d[k] : []; });
+        SYNC_SCALAR_KEYS.forEach(function (k) { n[k] = d[k] || ''; });
+        n.studyLog = d.studyLog || {};
+        return n;
+      }
+      function loadSyncMeta() {
+        try { return JSON.parse(localStorage.getItem(SYNC_META_KEY)) || {}; } catch (e) { return {}; }
+      }
+      function saveSyncMeta(meta) {
+        try { localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta)); } catch (e) {}
+      }
+      function syncItemKey(item) {
+        return (item && item.id !== undefined && item.id !== null) ? String(item.id) : syncHash(stableStr(item));
+      }
+      function pickSyncedData() {
+        var d = {};
+        SYNC_LIST_KEYS.forEach(function (k) { d[k] = Array.isArray(state[k]) ? state[k] : []; });
+        SYNC_SCALAR_KEYS.forEach(function (k) { d[k] = state[k] || ''; });
+        d.studyLog = state.studyLog || {};
+        return d;
+      }
+      function buildSyncBase(d) {
+        var base = { lists: {}, scalars: {} };
+        SYNC_LIST_KEYS.forEach(function (k) {
+          base.lists[k] = {};
+          (d[k] || []).forEach(function (it) { base.lists[k][syncItemKey(it)] = syncHash(stableStr(it)); });
+        });
+        SYNC_SCALAR_KEYS.forEach(function (k) { base.scalars[k] = syncHash(String(d[k] || '')); });
+        return base;
+      }
+      function mergeSyncList(localArr, cloudArr, baseMap) {
+        var L = {};
+        (localArr || []).forEach(function (it) { L[syncItemKey(it)] = it; });
+        var out = [];
+        var seen = {};
+        (cloudArr || []).forEach(function (c) {
+          var id = syncItemKey(c);
+          seen[id] = true;
+          if (L[id]) {
+            var localChanged = !baseMap || baseMap[id] !== syncHash(stableStr(L[id]));
+            out.push(localChanged ? L[id] : c);
+          } else if (!baseMap || baseMap[id] === undefined) {
+            out.push(c); /* başka cihazda eklenmiş */
+          } /* else: bu cihazda silinmiş */
+        });
+        (localArr || []).forEach(function (l) {
+          var id = syncItemKey(l);
+          if (seen[id]) return;
+          if (!baseMap || baseMap[id] === undefined) out.push(l); /* bu cihazda eklenmiş */
+          /* else: başka cihazda silinmiş */
+        });
+        return out;
+      }
+      function mergeSyncedData(local, cloud, base) {
+        var m = {};
+        SYNC_LIST_KEYS.forEach(function (k) {
+          m[k] = mergeSyncList(local[k], cloud[k], base && base.lists ? base.lists[k] : null);
+        });
+        SYNC_SCALAR_KEYS.forEach(function (k) {
+          var lv = local[k] || '';
+          var cv = cloud[k] || '';
+          var localChanged = base && base.scalars ? base.scalars[k] !== syncHash(String(lv)) : !cv;
+          m[k] = (localChanged && lv) ? lv : (cv || lv);
+        });
+        m.studyLog = {};
+        [local.studyLog || {}, cloud.studyLog || {}].forEach(function (log) {
+          Object.keys(log).forEach(function (day) { m.studyLog[day] = Math.max(m.studyLog[day] || 0, Number(log[day]) || 0); });
+        });
+        return m;
+      }
+      function applySyncedData(d) {
+        SYNC_LIST_KEYS.forEach(function (k) { state[k] = Array.isArray(d[k]) ? d[k] : []; });
+        if (d.profilePhoto !== undefined) state.profilePhoto = d.profilePhoto || '';
+        if (d.theme) state.theme = d.theme;
+        state.studyLog = d.studyLog || {};
+        ensureDayRollover();
+        var todayKey = getOffsetDateKey(0);
+        state.todayMinutes = Math.max(state.todayMinutes || 0, state.studyLog[todayKey] || 0);
+        refreshPersonalStreak();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        applyTheme(state.theme);
+        renderHeader();
+        renderBugun();
+        renderAnaliz();
+        renderHavuz();
+      }
+
+      async function pullUserData(force) {
+        if (!sb || !currentUser || !userDataAvailable || userDataBusy) return;
+        if (!force && Date.now() - userDataLastPull < 15000) return;
+        userDataBusy = true;
+        userDataLastPull = Date.now();
+        try {
+          var meta = loadSyncMeta();
+          if (meta.userId && meta.userId !== currentUser.id) {
+            /* Bu cihazda daha önce başka bir hesap eşitlenmiş: onun verileri bu hesaba karışmasın */
+            SYNC_LIST_KEYS.forEach(function (k) { state[k] = []; });
+            state.profilePhoto = '';
+            state.studyLog = {};
+            state.todayMinutes = 0;
+            meta = {};
+          }
+          var res = await sb.from('user_data').select('data, updated_at').eq('user_id', currentUser.id).maybeSingle();
+          if (res.error) {
+            if (/user_data|relation|schema cache/i.test(res.error.message || '')) userDataAvailable = false;
+            return;
+          }
+          var local = pickSyncedData();
+          if (!res.data) {
+            userDataBusy = false;
+            await pushUserData(true);
+            return;
+          }
+          if (meta.userId === currentUser.id && meta.syncedAt === res.data.updated_at) {
+            /* Bulutta yeni bir şey yok; bu cihazda değişiklik varsa gönder */
+            if (meta.lastHash !== syncHash(stableStr(local))) { userDataBusy = false; await pushUserData(false); }
+            return;
+          }
+          var base = (meta.userId === currentUser.id) ? meta.base : null;
+          var cloudData = normalizeSyncedData(res.data.data);
+          var merged = mergeSyncedData(local, cloudData, base);
+          applySyncedData(merged);
+          var mergedJson = stableStr(pickSyncedData());
+          var cloudJson = stableStr(cloudData);
+          saveSyncMeta({ userId: currentUser.id, syncedAt: res.data.updated_at, base: buildSyncBase(cloudData), lastHash: syncHash(cloudJson) });
+          if (mergedJson !== cloudJson) { userDataBusy = false; await pushUserData(false); }
+        } catch (e) {
+        } finally {
+          userDataBusy = false;
+        }
+      }
+
+      async function pushUserData(isInsert) {
+        if (!sb || !currentUser || !userDataAvailable || userDataBusy) return;
+        userDataBusy = true;
+        try {
+          var meta = loadSyncMeta();
+          var data = pickSyncedData();
+          var json = stableStr(data);
+          var res;
+          if (isInsert || !meta.syncedAt || meta.userId !== currentUser.id) {
+            res = await sb.from('user_data').upsert({ user_id: currentUser.id, data: data }).select('updated_at');
+          } else {
+            /* Yalnızca bulut, en son gördüğümüz sürümdeyse yaz; değilse önce birleştir */
+            res = await sb.from('user_data').update({ data: data }).eq('user_id', currentUser.id).eq('updated_at', meta.syncedAt).select('updated_at');
+          }
+          if (res.error) return;
+          if (!res.data || !res.data.length) {
+            userDataBusy = false;
+            await pullUserData(true);
+            return;
+          }
+          saveSyncMeta({ userId: currentUser.id, syncedAt: res.data[0].updated_at, base: buildSyncBase(data), lastHash: syncHash(json) });
+        } catch (e) {
+        } finally {
+          userDataBusy = false;
+        }
+      }
+
+      function scheduleUserDataPush() {
+        if (typeof sb === 'undefined' || !sb || !currentUser || !userDataAvailable) return;
+        if (userDataPushTimer) clearTimeout(userDataPushTimer);
+        userDataPushTimer = setTimeout(function () {
+          userDataPushTimer = null;
+          var meta = loadSyncMeta();
+          if (meta.userId === currentUser.id && meta.lastHash === syncHash(stableStr(pickSyncedData()))) return;
+          if (userDataBusy) { scheduleUserDataPush(); return; }
+          pushUserData(false);
+        }, 2500);
+      }
+
+      /* Başka cihazda girilen odaya bu cihazda da dön */
+      async function restoreRoomFromCloud() {
+        if (!sb || !currentUser || state.roomId) return;
+        try {
+          var mRes = await sb.from('room_members').select('room_id, last_seen_at').eq('user_id', currentUser.id).order('last_seen_at', { ascending: false }).limit(1);
+          var row = mRes.data && mRes.data[0];
+          if (!row) return;
+          var rRes = await sb.from('study_rooms').select('id, name, code').eq('id', row.room_id).maybeSingle();
+          if (!rRes.data || state.roomId) return;
+          state.roomId = rRes.data.id;
+          state.roomName = rRes.data.name || '';
+          state.roomCode = rRes.data.code || '';
+          saveState();
+        } catch (e) {}
+      }
+
       async function handleAuthenticatedUser(user) {
         currentUser = user;
         updateAuthUI();
@@ -2670,6 +2886,8 @@
           hideOnboarding();
         }
 
+        await pullUserData(true);
+        await restoreRoomFromCloud();
         await refreshMyFriendCode();
         await loadFriendsFromCloud();
         subscribeToNudgeRealtime();
@@ -4251,6 +4469,7 @@
             state.friendRequests = [];
             state.myFriendCode = '';
             activitySent = {};
+            if (userDataPushTimer) { clearTimeout(userDataPushTimer); userDataPushTimer = null; }
             state.roomId = null;
             state.roomName = '';
             state.roomCode = '';
@@ -5213,6 +5432,7 @@
           syncZenClockFromWallTime();
           syncRoomClockFromWallTime();
           checkNewDay();
+          if (currentUser) pullUserData(false);
         }
       });
 
@@ -5220,6 +5440,7 @@
         syncZenClockFromWallTime();
         syncRoomClockFromWallTime();
         checkNewDay();
+        if (currentUser) pullUserData(false);
       });
 
       /* =========================================================
