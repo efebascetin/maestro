@@ -2258,10 +2258,9 @@
       }
 
       /* Kişisel seri: bugünden geriye kesintisiz "aktif" gün sayısı.
-         Aktif gün = çalışma süresi kaydedilmiş VEYA en az bir görevi tamamlanmış gün.
+         Aktif gün = o gün en az bir görevi tamamlanmış gün.
          Bugün henüz aktif değilse seri bozulmaz, dünden geriye sayılır. */
       function isActiveStudyDay(dateKey) {
-        if (state.studyLog && state.studyLog[dateKey] > 0) return true;
         return (state.tasks || []).some(function (t) { return t.done && t.dateKey === dateKey; });
       }
 
@@ -2297,6 +2296,46 @@
         } catch (err) {
           /* Safe localStorage fallback */
         }
+        scheduleActivitySync();
+      }
+
+      /* Ortak arkadaş serisi için: gün gün tamamlanan görev sayısını buluta gönder (son 60 gün) */
+      var activitySent = {};
+      var activitySyncTimer = null;
+      function scheduleActivitySync() {
+        if (typeof sb === 'undefined' || !sb || !currentUser) return;
+        if (activitySyncTimer) clearTimeout(activitySyncTimer);
+        activitySyncTimer = setTimeout(function () {
+          syncActivityToCloud().then(function (sent) {
+            if (sent && state.friends && state.friends.length) loadFriendsFromCloud();
+          });
+        }, 1500);
+      }
+
+      async function syncActivityToCloud() {
+        activitySyncTimer = null;
+        if (!sb || !currentUser) return;
+        var todayKey = getOffsetDateKey(0);
+        var oldestKey = getOffsetDateKey(-60);
+        var counts = {};
+        (state.tasks || []).forEach(function (t) {
+          if (t.done && t.dateKey && t.dateKey <= todayKey && t.dateKey >= oldestKey) {
+            counts[t.dateKey] = (counts[t.dateKey] || 0) + 1;
+          }
+        });
+        Object.keys(activitySent).forEach(function (k) { if (!(k in counts)) counts[k] = 0; });
+        var rows = Object.keys(counts).filter(function (k) { return activitySent[k] !== counts[k]; }).map(function (k) {
+          return { user_id: currentUser.id, day: k, tasks_done: counts[k], updated_at: new Date().toISOString() };
+        });
+        if (!rows.length) return false;
+        try {
+          var res = await sb.from('daily_activity').upsert(rows, { onConflict: 'user_id,day' });
+          if (!res.error) {
+            rows.forEach(function (r) { activitySent[r.day] = r.tasks_done; });
+            return true;
+          }
+        } catch (e) {}
+        return false;
       }
 
       /* =========================================================
@@ -2361,10 +2400,18 @@
                 id: r.id,
                 profileId: r.friend.id,
                 name: r.friend.display_name,
-                streak: r.friend.personal_streak || 0,
+                streak: 0,
                 todayMins: r.friend.today_minutes || 0
               };
             });
+            /* Ortak seri sunucuda hesaplanır: iki taraf da aynı sayıyı görür */
+            await syncActivityToCloud();
+            var stRes = await sb.rpc('get_friend_streaks');
+            if (!stRes.error && stRes.data) {
+              var streakById = {};
+              stRes.data.forEach(function (x) { streakById[x.friend_id] = x.streak || 0; });
+              state.friends.forEach(function (f) { f.streak = streakById[f.profileId] || 0; });
+            }
           }
           var reqRes = await sb
             .from('friend_requests')
@@ -2739,7 +2786,7 @@
         document.getElementById('hdr-user-sub').textContent = name + ' • ' + (state.userTarget || 'İlk 10.000') + ' 🎯';
         document.getElementById('hdr-personal-streak').textContent = (state.personalStreak || 0) + ' Gün';
         var maxFriendStreak = (state.friends && state.friends.length)
-          ? Math.max.apply(null, state.friends.map(function (f) { return f.streak || 1; }))
+          ? Math.max.apply(null, state.friends.map(function (f) { return f.streak || 0; }))
           : 0;
         document.getElementById('hdr-friend-streak').textContent = maxFriendStreak + ' Gün';
         var reqBadge = document.getElementById('hdr-friend-req-badge');
@@ -2754,7 +2801,7 @@
         var friends = state.friends || [];
         document.getElementById('my-friend-code-text').textContent = state.myFriendCode || '—';
         var maxStreak = friends.length
-          ? Math.max.apply(null, friends.map(function (f) { return f.streak || 1; }))
+          ? Math.max.apply(null, friends.map(function (f) { return f.streak || 0; }))
           : 0;
         document.getElementById('friend-streak-hero-days').textContent = maxStreak + ' Gün 🔥';
 
@@ -2793,7 +2840,7 @@
                 '<span style="font-size:11px;color:var(--text-secondary);">Bugün: ' + (f.todayMins || 0) + ' dk odak</span>' +
               '</div>' +
               '<div style="display:flex;align-items:center;gap:6px;">' +
-                '<span class="accent-pill" style="font-size:11px;">' + (f.streak || 1) + ' Gün 🔥</span>' +
+                '<span class="accent-pill" style="font-size:11px;">' + (f.streak || 0) + ' Gün 🔥</span>' +
                 '<button type="button" data-action="nudge-one-friend" data-friend-name="' + escapeHtml(f.name) + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" style="width:28px;height:28px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-border);font-size:13px;display:inline-flex;align-items:center;justify-content:center;" title="Arkadaşı Dürt">🫵</button>' +
                 '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" style="color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 6px;" title="Arkadaşı Çıkar">✕</button>' +
               '</div>' +
@@ -4170,6 +4217,7 @@
             state.friends = [];
             state.friendRequests = [];
             state.myFriendCode = '';
+            activitySent = {};
             state.roomId = null;
             state.roomName = '';
             state.roomCode = '';
@@ -4190,6 +4238,7 @@
         } else if (action === 'open-friend-streak') {
           renderFriendStreakModal();
           document.getElementById('modal-friend-streak').classList.remove('hidden');
+          loadFriendsFromCloud();
         } else if (action === 'copy-my-friend-code') {
           if (!state.myFriendCode || !currentUser) {
             showToast('Arkadaş kodun, hesabınla giriş yapınca oluşur.');
