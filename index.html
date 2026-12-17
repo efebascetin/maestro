@@ -4631,7 +4631,7 @@
             /* Oda kodu sunucuda üretilir: 5 karakter, benzersiz */
             var rRes = await sb.from('study_rooms').insert({ name: rName, created_by: currentUser.id }).select().single();
             if (rRes.error) { showToast('Oda kurulamadı, tekrar dene.'); return; }
-            var mRes = await sb.from('room_members').upsert({ room_id: rRes.data.id, user_id: currentUser.id }, { onConflict: 'room_id,user_id' });
+            var mRes = await sb.from('room_members').insert({ room_id: rRes.data.id, user_id: currentUser.id });
             if (mRes.error) { showToast('Odaya katılınamadı, tekrar dene.'); return; }
             state.roomId = rRes.data.id;
             state.roomName = rRes.data.name;
