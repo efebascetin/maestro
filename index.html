@@ -4571,6 +4571,8 @@
       renderBugun();
       updateTimerUI();
       bindDrawingCanvasEvents();
+      /* İlk kez açan kişi ana sayfayı (örnek verileri) görmeden doğrudan giriş ekranıyla karşılaşsın */
+      if (!state.onboardingDone) showOnboarding('auth');
       initSupabaseSession();
     });
   </script>
