@@ -1485,10 +1485,6 @@
       </div>
 
       <div id="friend-streak-list" style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;"></div>
-
-      <button type="button" data-action="nudge-friends" class="btn-primary" style="width:100%;">
-        🫵 Tüm Arkadaşlara Motivasyon Dürtüsü Gönder
-      </button>
     </div>
   </div>
 
@@ -2684,11 +2680,6 @@
         }
         nudgeChannel = sb
           .channel('nudges-' + currentUser.id)
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_nudges', filter: 'recipient_id=eq.' + currentUser.id }, function (payload) {
-            if (payload.new) {
-              showToast('🫵 ' + (payload.new.sender_name || 'Bir arkadaşın') + ' seni çalışmaya dürttü!');
-            }
-          })
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'friend_requests', filter: 'recipient_id=eq.' + currentUser.id }, function () {
             loadFriendsFromCloud().then(function () {
               showToast('🤝 Yeni arkadaşlık isteğin var! Sağ üstteki 👥 kutusuna dokun.');
@@ -3152,7 +3143,6 @@
               '</div>' +
               '<div style="display:flex;align-items:center;gap:6px;">' +
                 '<span class="accent-pill" style="font-size:11px;">' + (f.streak || 0) + ' Gün 🔥</span>' +
-                '<button type="button" data-action="nudge-one-friend" data-friend-name="' + escapeHtml(f.name) + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" style="width:28px;height:28px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-border);font-size:13px;display:inline-flex;align-items:center;justify-content:center;" title="Arkadaşı Dürt">🫵</button>' +
                 '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" style="color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 6px;" title="Arkadaşı Çıkar">✕</button>' +
               '</div>' +
             '</div>' +
@@ -4865,29 +4855,6 @@
             renderFriendStreakModal();
             showToast(delName + ' arkadaş listenden çıkarıldı.');
           });
-        } else if (action === 'nudge-one-friend') {
-          var nfName = target.getAttribute('data-friend-name') || 'Arkadaşın';
-          var nfPid = target.getAttribute('data-friend-profile-id') || '';
-          if (sb && currentUser && nfPid) {
-            sb.from('friend_nudges').insert({
-              sender_id: currentUser.id,
-              sender_name: state.userName || 'Arkadaşın',
-              recipient_id: nfPid
-            });
-          }
-          showToast('🫵 ' + nfName + ' dürtüldü!');
-        } else if (action === 'nudge-friends') {
-          if (sb && currentUser && state.friends && state.friends.length) {
-            var rows = state.friends.filter(function (f) { return !!f.profileId; }).map(function (f) {
-              return {
-                sender_id: currentUser.id,
-                sender_name: state.userName || 'Arkadaşın',
-                recipient_id: f.profileId
-              };
-            });
-            if (rows.length) sb.from('friend_nudges').insert(rows);
-          }
-          showToast('🫵 Tüm arkadaşlarına motivasyon dürtüsü gönderildi!');
         } else if (action === 'open-karne') {
           showKarneChoice();
           document.getElementById('modal-karne').classList.remove('hidden');
