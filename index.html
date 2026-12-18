@@ -519,6 +519,28 @@
     /* =========================================================
        5. BOTTOM NAVIGATION BAR
        ========================================================= */
+    /* Kış teması: alt panelin üstünde kar birikintisi (yalnızca body.snow-on iken) */
+    body.snow-on .bottom-nav::after {
+      content: "";
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      top: -4px;
+      height: 8px;
+      background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 L0 6 C10 4 18 7 28 5 S46 3 58 6 S80 4 92 5 S112 7 124 4 S146 3 158 6 S180 5 192 4 S214 7 226 5 S250 3 262 6 S288 5 300 6 L300 10 Z' fill='rgba(232,240,255,0.92)'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+      filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25));
+      pointer-events: none;
+    }
+    #snow-layer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 20;
+    }
+
     /* Apple Liquid Glass: saydam cam gövde + kenar yansımaları + kayan cam mercek */
     .bottom-nav {
       position: fixed;
@@ -4572,6 +4594,111 @@
       }
 
       var pendingNewQuestionImage = '';
+
+      // Kış teması: 19 Aralık 2026'dan itibaren 50 gün (6 Şubat 2027 sonuna kadar) kar yağar,
+      // kartların üst kenarında kar birikintisi görünür.
+      (function initSnowTheme() {
+        var SNOW_START = new Date(2026, 11, 19);
+        var SNOW_END = new Date(2027, 1, 7); // bu tarihte kapanır (50 gün)
+        var now = new Date();
+        if (now < SNOW_START || now >= SNOW_END) return;
+        document.body.classList.add('snow-on');
+        var canvas = document.createElement('canvas');
+        canvas.id = 'snow-layer';
+        canvas.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(canvas);
+        var ctx = canvas.getContext('2d');
+        var W = 0, H = 0;
+        function resize() {
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          W = window.innerWidth; H = window.innerHeight;
+          canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+        var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var flakes = [];
+        var count = reduceMotion ? 0 : 55;
+        for (var i = 0; i < count; i++) {
+          flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 0.6 + Math.random() * 1.5, s: 0.15 + Math.random() * 0.4, d: Math.random() * Math.PI * 2, o: 0.3 + Math.random() * 0.5 });
+        }
+        var nav = document.querySelector('.bottom-nav');
+        var capEls = [];
+        var capProfiles = new WeakMap();
+        var lastScan = -10000;
+        function capProfile(el, w) {
+          var p = capProfiles.get(el);
+          var rw = Math.round(w);
+          if (p && p.w === rw) return p.pts;
+          var n = Math.max(6, Math.round(w / 9));
+          var pts = [];
+          var seed = (w * 13.7) % 1;
+          for (var k = 0; k <= n; k++) {
+            seed = (seed * 9301 + 0.49297) % 1;
+            var edge = Math.min(k, n - k) / n;
+            pts.push(Math.min(1, edge * 5) * (2.2 + seed * 3.4));
+          }
+          capProfiles.set(el, { w: rw, pts: pts });
+          return pts;
+        }
+        function drawCaps(ts) {
+          if (ts - lastScan > 800) {
+            lastScan = ts;
+            capEls = Array.prototype.slice.call(document.querySelectorAll('.glass-card, .plan-hero-card')).filter(function (el) {
+              return el.offsetParent && !el.closest('.modal-backdrop') && !el.closest('.fullscreen-sheet');
+            });
+          }
+          var navTop = nav ? nav.getBoundingClientRect().top : H;
+          for (var j = 0; j < capEls.length; j++) {
+            var el = capEls[j];
+            var r = el.getBoundingClientRect();
+            if (r.width < 40 || r.top < 0 || r.top > navTop - 4) continue;
+            var rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12;
+            var x0 = r.left + rad * 0.55, x1 = r.right - rad * 0.55, w = x1 - x0, y = r.top + 1.2;
+            var pts = capProfile(el, w);
+            var step = w / (pts.length - 1);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x0, y);
+            for (var q = 0; q < pts.length - 1; q++) {
+              var xa = x0 + q * step, xb = x0 + (q + 1) * step;
+              ctx.quadraticCurveTo(xa, y - pts[q], (xa + xb) / 2, y - (pts[q] + pts[q + 1]) / 2);
+            }
+            ctx.lineTo(x1, y);
+            ctx.quadraticCurveTo((x0 + x1) / 2, y + 2.2, x0, y);
+            ctx.closePath();
+            var g = ctx.createLinearGradient(0, y - 6, 0, y + 2);
+            g.addColorStop(0, 'rgba(248,251,255,0.97)');
+            g.addColorStop(1, 'rgba(205,220,240,0.9)');
+            ctx.fillStyle = g;
+            ctx.shadowColor = 'rgba(255,255,255,0.35)';
+            ctx.shadowBlur = 4;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        function frame(ts) {
+          if (new Date() >= SNOW_END) {
+            canvas.remove();
+            document.body.classList.remove('snow-on');
+            return;
+          }
+          ctx.clearRect(0, 0, W, H);
+          drawCaps(ts || 0);
+          for (var f = 0; f < flakes.length; f++) {
+            var fl = flakes[f];
+            fl.y += fl.s; fl.d += 0.01; fl.x += Math.sin(fl.d) * 0.25;
+            if (fl.y > H + 4) { fl.y = -4; fl.x = Math.random() * W; }
+            ctx.beginPath();
+            ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,' + fl.o + ')';
+            ctx.fill();
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
 
       // Tarayıcının confirm() penceresi bazı ortamlarda (uygulama içi tarayıcılar) otomatik iptal ediliyor;
       // bu yüzden onaylar uygulamanın kendi penceresiyle soruluyor.
