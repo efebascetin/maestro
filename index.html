@@ -824,41 +824,36 @@
           </div>
         </div>
 
-        <!-- 3. Compact Zen Modu Launcher Card -->
-        <button type="button" data-action="open-zen" class="glass-card" style="width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;">
-          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-            <div style="width:44px;height:44px;border-radius:14px;background:var(--accent-soft);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;box-shadow:0 4px 14px var(--accent-glow);">
+        <!-- 3. Zen Modu Launcher Card (büyük) -->
+        <button type="button" data-action="open-zen" class="glass-card" style="width:100%;padding:20px 18px;display:flex;flex-direction:column;gap:14px;text-align:left;">
+          <div style="display:flex;align-items:center;gap:14px;width:100%;min-width:0;">
+            <div style="width:60px;height:60px;border-radius:18px;background:var(--accent-soft);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;box-shadow:0 6px 18px var(--accent-glow);">
               🍀
             </div>
-            <div style="min-width:0;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span style="font-size:15px;font-weight:900;color:#fff;">Zen Modu</span>
-                <span id="zen-card-live-badge" class="accent-pill tabular">25:00</span>
-              </div>
-              <p id="zen-card-mode-label" style="font-size:11px;color:var(--text-secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            <div style="min-width:0;flex:1;">
+              <span style="font-size:19px;font-weight:900;color:#fff;display:block;">Zen Modu</span>
+              <p id="zen-card-mode-label" style="font-size:12px;color:var(--text-secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                 25 dk Pomodoro • Odaklanmak için dokun
               </p>
             </div>
+            <span id="zen-card-live-badge" class="accent-pill tabular" style="font-size:17px;padding:8px 12px;flex-shrink:0;">25:00</span>
           </div>
-          <span class="btn-primary" style="padding:8px 12px;border-radius:999px;font-size:11px;white-space:nowrap;flex-shrink:0;">
-            Zen Modu →
+          <span id="zen-card-cta" class="btn-primary" style="width:100%;padding:12px;border-radius:14px;font-size:13px;text-align:center;display:block;">
+            Zen Modu'nu Başlat →
           </span>
         </button>
 
-        <!-- 4. Daily Motivational Quote Card with Karne Button -->
-        <div class="glass-card" style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
-          <div style="min-width:0;">
-            <span style="font-size:9px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent-bright);display:block;">
-              GÜNÜN SÖZÜ • MAESTRO
+        <!-- 4. Karne -->
+        <button type="button" data-action="open-karne" class="glass-card" style="width:100%;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;">
+          <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <span style="font-size:18px;">📊</span>
+            <span style="min-width:0;">
+              <span style="font-size:13px;font-weight:900;color:#fff;display:block;">Karne</span>
+              <span style="font-size:11px;color:var(--text-secondary);">Günlük ve haftalık özetin</span>
             </span>
-            <p id="daily-quote-text" style="font-size:12px;color:#e4e4e7;margin-top:4px;line-height:1.45;">
-              “Her net, disiplinli bir tekrarın ödülüdür.”
-            </p>
-          </div>
-          <button type="button" data-action="open-karne" class="accent-pill" style="padding:8px 12px;font-size:11px;flex-shrink:0;">
-            Karne →
-          </button>
-        </div>
+          </span>
+          <span class="accent-pill" style="padding:8px 12px;font-size:11px;flex-shrink:0;">Karne →</span>
+        </button>
       </section>
 
       <!-- =====================================================
@@ -3540,6 +3535,8 @@
         document.getElementById('zen-card-live-badge').textContent = clockStr;
         document.getElementById('zen-active-title').textContent = cfg.badge;
         document.getElementById('zen-card-mode-label').textContent = cfg.label + (timerRunning ? ' • Aktif akıyor' : ' • Odaklanmak için dokun');
+        var zenCta = document.getElementById('zen-card-cta');
+        if (zenCta) zenCta.textContent = timerRunning ? "Zen Modu'na Dön →" : (timerElapsedSec > 0 ? "Zen Modu'na Devam Et →" : "Zen Modu'nu Başlat →");
 
         var subLabel = document.getElementById('timer-sub-label');
         var toggleBtn = document.getElementById('btn-timer-toggle');
