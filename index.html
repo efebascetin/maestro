@@ -4940,6 +4940,13 @@
           var list = BRANCHES[modeKey] || BRANCHES.TYT;
           var total = 0;
           var parts = [];
+          /* Hiç doğru/yanlış girilmeden boş (0 net) deneme kaydedilmesin */
+          var anyEntered = list.some(function (b) {
+            var dE = document.querySelector('[data-branch-d="' + b.key + '"]');
+            var yE = document.querySelector('[data-branch-y="' + b.key + '"]');
+            return (dE && String(dE.value).trim() !== '') || (yE && String(yE.value).trim() !== '');
+          });
+          if (!anyEntered) { showToast('Önce en az bir dersin doğru/yanlış sayısını gir.'); return; }
           list.forEach(function (b) {
             var dEl = document.querySelector('[data-branch-d="' + b.key + '"]');
             var yEl = document.querySelector('[data-branch-y="' + b.key + '"]');
