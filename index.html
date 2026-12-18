@@ -700,6 +700,109 @@
   </style>
 </head>
 <body>
+  <!-- Açılış animasyonu (oturum başına bir kez; dokununca atlanır) -->
+  <style>
+    #app-intro {
+      position: fixed; inset: 0; z-index: 200;
+      background: radial-gradient(ellipse 90% 70% at 50% 35%, #8e1414 0%, #6a0c0c 45%, #3a0505 80%, #220202 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px;
+      overflow: hidden;
+    }
+    #app-intro::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.18; mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    }
+    #app-intro.fade { animation: aiFade 0.3s ease-in forwards; }
+    @keyframes aiFade { to { opacity: 0; } }
+    #app-intro .ai-mark {
+      width: min(26vw, 120px); height: auto; border-radius: 22%; position: relative;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08);
+      opacity: 0; transform: scale(0.85);
+    }
+    #app-intro .ai-mark.in { animation: aiMark 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes aiMark { to { opacity: 1; transform: scale(1); } }
+    #app-intro .ai-wrap { position: relative; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.55)); }
+    #app-intro .ai-word {
+      display: flex; gap: 0.03em;
+      font-family: "Baskerville", "Big Caslon", "Times New Roman", "Noto Serif", Georgia, serif;
+      font-weight: 700; font-size: min(13vw, 84px); line-height: 1.1; letter-spacing: 0.01em;
+    }
+    #app-intro .ai-word.zoom { animation: aiZoom 0.6s cubic-bezier(0.25, 0.8, 0.25, 1) forwards; }
+    @keyframes aiZoom { from { transform: scale(1); } to { transform: scale(1.12); } }
+    #app-intro .ai-letter { position: relative; display: inline-block; color: transparent; }
+    #app-intro .ai-word, #app-intro .ai-letter, #app-intro .ai-slice { font-family: "Baskerville", "Big Caslon", "Times New Roman", "Noto Serif", Georgia, serif !important; font-weight: 700; }
+    #app-intro .ai-slice {
+      position: absolute; left: 0; top: 0;
+      background: linear-gradient(180deg, #4a4a4a 0%, #262626 30%, #121212 60%, #050505 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      -webkit-text-stroke: 0.6px rgba(210, 210, 210, 0.45);
+      filter: brightness(2.4);
+    }
+    #app-intro .ai-slice.down { clip-path: inset(0 var(--r) 100% var(--l)); }
+    #app-intro .ai-slice.up { clip-path: inset(100% var(--r) 0 var(--l)); }
+    #app-intro .ai-slice.in.down { animation: aiDown 0.15s cubic-bezier(0.3, 0.7, 0.3, 1) forwards; }
+    #app-intro .ai-slice.in.up { animation: aiUp 0.15s cubic-bezier(0.3, 0.7, 0.3, 1) forwards; }
+    @keyframes aiDown {
+      0% { clip-path: inset(0 var(--r) 100% var(--l)); filter: brightness(2.4); }
+      70% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1.4); }
+      100% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1); }
+    }
+    @keyframes aiUp {
+      0% { clip-path: inset(100% var(--r) 0 var(--l)); filter: brightness(2.4); }
+      70% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1.4); }
+      100% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1); }
+    }
+  </style>
+  <div id="app-intro" aria-hidden="true">
+    <img class="ai-mark" src="icon-512-v2.png" alt="" />
+    <div class="ai-wrap"><div class="ai-word"></div></div>
+  </div>
+  <script>
+    (function () {
+      var el = document.getElementById('app-intro');
+      if (!el) return;
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var seen = false;
+      try { seen = sessionStorage.getItem('maestro_intro_seen') === '1'; } catch (e) {}
+      if (reduce || seen) { el.remove(); return; }
+      try { sessionStorage.setItem('maestro_intro_seen', '1'); } catch (e) {}
+      var word = el.querySelector('.ai-word');
+      var mark = el.querySelector('.ai-mark');
+      var SLICES = 3, letters = [], timers = [], finished = false;
+      'MAESTRO'.split('').forEach(function (ch) {
+        var L = document.createElement('span');
+        L.className = 'ai-letter'; L.textContent = ch;
+        var sl = [];
+        for (var i = 0; i < SLICES; i++) {
+          var s = document.createElement('span');
+          s.className = 'ai-slice ' + (i % 2 === 0 ? 'down' : 'up');
+          s.textContent = ch;
+          s.style.setProperty('--l', Math.max(0, (i / SLICES) * 100 - 0.5) + '%');
+          s.style.setProperty('--r', Math.max(0, 100 - ((i + 1) / SLICES) * 100 - 0.5) + '%');
+          L.appendChild(s); sl.push(s);
+        }
+        word.appendChild(L); letters.push(sl);
+      });
+      function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+      function finish() {
+        if (finished) return; finished = true;
+        timers.forEach(clearTimeout);
+        el.classList.add('fade');
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 320);
+      }
+      el.addEventListener('pointerdown', finish);
+      later(function () { mark.classList.add('in'); }, 50);
+      var t = 300;
+      letters.forEach(function (sl, li) {
+        sl.forEach(function (s, si) { later(function () { s.classList.add('in'); }, t + li * 70 + si * 35); });
+      });
+      var done = t + (letters.length - 1) * 70 + SLICES * 35 + 120;
+      later(function () { word.classList.add('zoom'); }, done);
+      later(finish, done + 450);
+      /* güvenlik: ne olursa olsun 4 sn sonra kaldır */
+      setTimeout(finish, 4000);
+    })();
+  </script>
   <div class="app-shell">
 
     <!-- =======================================================
