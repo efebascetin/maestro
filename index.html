@@ -519,18 +519,6 @@
     /* =========================================================
        5. BOTTOM NAVIGATION BAR
        ========================================================= */
-    /* Kış teması: alt panelin üstünde kar birikintisi (yalnızca body.snow-on iken) */
-    body.snow-on .bottom-nav::after {
-      content: "";
-      position: absolute;
-      left: 18px;
-      right: 18px;
-      top: -4px;
-      height: 8px;
-      background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 L0 6 C10 4 18 7 28 5 S46 3 58 6 S80 4 92 5 S112 7 124 4 S146 3 158 6 S180 5 192 4 S214 7 226 5 S250 3 262 6 S288 5 300 6 L300 10 Z' fill='rgba(232,240,255,0.92)'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-      filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25));
-      pointer-events: none;
-    }
     #snow-layer {
       position: fixed;
       top: 0;
@@ -5923,6 +5911,69 @@
           /* Ana sayfadayız: koruma yeniden kurulmadan onay sor; "Hayır" derse kurulur */
           exitModal.classList.remove('hidden');
         });
+      })();
+
+      /* Sayfa genelinde sağa/sola kaydırma: alt paneldeki 4 sekme arasında geçiş.
+         Günlük plan kartı, yatay kayan alanlar, yazı alanları ve açık pencereler hariç. */
+      (function bindTabSwipe() {
+        var TAB_ORDER = ['bugun', 'analiz', 'havuz', 'oda'];
+        var sx = 0, sy = 0, st = 0, active = false;
+        function currentTab() {
+          for (var i = 0; i < TAB_ORDER.length; i++) {
+            var v = document.getElementById('view-' + TAB_ORDER[i]);
+            if (v && !v.classList.contains('hidden')) return i;
+          }
+          return 0;
+        }
+        function overlayOpen() {
+          var open = false;
+          document.querySelectorAll('.modal-backdrop, .fullscreen-sheet').forEach(function (m) {
+            if (!m.classList.contains('hidden')) open = true;
+          });
+          return open || !!document.getElementById('solution-viewer');
+        }
+        function blockedTarget(el) {
+          while (el && el !== document.body) {
+            if (el.id === 'plan-hero-card') return true;
+            var tag = el.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'CANVAS') return true;
+            if (el.scrollWidth > el.clientWidth + 2) {
+              var ox = getComputedStyle(el).overflowX;
+              if (ox === 'auto' || ox === 'scroll') return true;
+            }
+            el = el.parentElement;
+          }
+          return false;
+        }
+        document.addEventListener('touchstart', function (e) {
+          active = false;
+          if (!e.touches || e.touches.length !== 1 || overlayOpen()) return;
+          if (blockedTarget(e.target)) return;
+          sx = e.touches[0].clientX;
+          sy = e.touches[0].clientY;
+          st = Date.now();
+          active = true;
+        }, { passive: true });
+        document.addEventListener('touchend', function (e) {
+          if (!active || !e.changedTouches || !e.changedTouches[0]) return;
+          active = false;
+          var dx = e.changedTouches[0].clientX - sx;
+          var dy = e.changedTouches[0].clientY - sy;
+          if (Date.now() - st > 800) return;
+          if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+          var idx = currentTab() + (dx < 0 ? 1 : -1);
+          if (idx < 0 || idx >= TAB_ORDER.length) return;
+          switchTab(TAB_ORDER[idx]);
+          var view = document.getElementById('view-' + TAB_ORDER[idx]);
+          if (view && view.animate) {
+            view.animate([
+              { transform: 'translateX(' + (dx < 0 ? 28 : -28) + 'px)', opacity: 0.4 },
+              { transform: 'translateX(0)', opacity: 1 }
+            ], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          }
+          window.scrollTo(0, 0);
+        }, { passive: true });
+        document.addEventListener('touchcancel', function () { active = false; }, { passive: true });
       })();
 
       /* Swipe Gestures on Daily Plan Card (Left -> Next Day, Right -> Prev Day) */
