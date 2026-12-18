@@ -824,22 +824,24 @@
           </div>
         </div>
 
-        <!-- 3. Zen Modu Launcher Card (büyük) -->
-        <button type="button" data-action="open-zen" class="glass-card" style="width:100%;padding:20px 18px;display:flex;flex-direction:column;gap:14px;text-align:left;">
-          <div style="display:flex;align-items:center;gap:14px;width:100%;min-width:0;">
-            <div style="width:60px;height:60px;border-radius:18px;background:var(--accent-soft);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;box-shadow:0 6px 18px var(--accent-glow);">
+        <!-- 3. Zen Modu + Not Bırak -->
+        <div class="glass-card" style="width:100%;padding:18px;display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;align-items:center;gap:12px;width:100%;min-width:0;">
+            <div style="width:56px;height:56px;border-radius:17px;background:var(--accent-soft);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;box-shadow:0 6px 18px var(--accent-glow);">
               🍀
             </div>
             <div style="min-width:0;flex:1;">
               <span style="font-size:19px;font-weight:900;color:#fff;display:block;">Zen Modu</span>
-              <p id="zen-card-mode-label" class="hidden" style="font-size:12px;color:var(--text-secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></p>
+              <p id="zen-card-mode-label" class="hidden" style="font-size:11px;color:var(--text-secondary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></p>
             </div>
-            <span id="zen-card-live-badge" class="accent-pill tabular hidden" style="font-size:17px;padding:8px 12px;flex-shrink:0;"></span>
+            <span id="zen-card-live-badge" class="accent-pill tabular hidden" style="font-size:14px;padding:6px 10px;flex-shrink:0;"></span>
+            <button type="button" data-action="open-zen" id="zen-card-cta" class="btn-primary" style="padding:10px 14px;border-radius:13px;font-size:12px;white-space:nowrap;flex-shrink:0;">Başlat →</button>
           </div>
-          <span id="zen-card-cta" class="btn-primary" style="width:100%;padding:12px;border-radius:14px;font-size:13px;text-align:center;display:block;">
-            Zen Modu'nu Başlat →
-          </span>
-        </button>
+          <div>
+            <label for="home-note-input" style="font-size:10px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent-bright);display:block;margin-bottom:6px;">📝 Not Bırak</label>
+            <textarea id="home-note-input" rows="3" maxlength="2000" placeholder="Kendine bir not yaz… (Örn: Bugün türevin tanımını tekrar et)" style="width:100%;resize:vertical;min-height:76px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.45;color:#fff;font-family:inherit;"></textarea>
+          </div>
+        </div>
 
         <!-- 4. Karne -->
         <button type="button" data-action="open-karne" class="glass-card" style="width:100%;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;">
@@ -2681,7 +2683,7 @@
          ========================================================= */
       var SYNC_META_KEY = 'maestro_sync_meta_v1';
       var SYNC_LIST_KEYS = ['tasks', 'reminders', 'exams', 'questions'];
-      var SYNC_SCALAR_KEYS = ['profilePhoto', 'theme'];
+      var SYNC_SCALAR_KEYS = ['profilePhoto', 'theme', 'homeNote'];
       var userDataPushTimer = null;
       var userDataBusy = false;
       var userDataLastPull = 0;
@@ -2774,6 +2776,8 @@
         SYNC_LIST_KEYS.forEach(function (k) { state[k] = Array.isArray(d[k]) ? d[k] : []; });
         if (d.profilePhoto !== undefined) state.profilePhoto = d.profilePhoto || '';
         if (d.theme) state.theme = d.theme;
+        if (d.homeNote !== undefined) state.homeNote = d.homeNote || '';
+        renderHomeNote();
         state.studyLog = d.studyLog || {};
         ensureDayRollover();
         var todayKey = getOffsetDateKey(0);
@@ -3368,6 +3372,7 @@
       }
 
       function renderBugun() {
+        renderHomeNote();
         renderYksCountdown();
         renderDailyQuote();
         var activeDateKey = getOffsetDateKey(planDayOffset);
@@ -3437,6 +3442,28 @@
         deneme_ayt: { label: 'Deneme Çözümü (AYT 180 dk)', badge: 'AYT DENEME • 180 DK', totalSec: 180 * 60, isStopwatch: false },
         serbest: { label: 'Serbest Kronometre', badge: 'SERBEST KRONOMETRE', totalSec: 0, isStopwatch: true }
       };
+
+      /* Ana sayfadaki "Not Bırak" alanı: yazdıkça kaydedilir, hesapla cihazlar arasında eşitlenir */
+      function renderHomeNote() {
+        var el = document.getElementById('home-note-input');
+        if (!el || document.activeElement === el) return;
+        el.value = state.homeNote || '';
+      }
+      var homeNoteTimer = null;
+      (function bindHomeNote() {
+        var el = document.getElementById('home-note-input');
+        if (!el) return;
+        el.value = state.homeNote || '';
+        el.addEventListener('input', function () {
+          state.homeNote = el.value;
+          clearTimeout(homeNoteTimer);
+          homeNoteTimer = setTimeout(saveState, 600);
+        });
+        el.addEventListener('blur', function () {
+          clearTimeout(homeNoteTimer);
+          saveState();
+        });
+      })();
 
       /* =========================================================
          SAYAÇ SESLERİ (dosya gerektirmez, Web Audio ile üretilir)
@@ -3537,7 +3564,7 @@
         document.getElementById('zen-card-live-badge').classList.toggle('hidden', !zenActive);
         document.getElementById('zen-card-mode-label').classList.toggle('hidden', !zenActive);
         var zenCta = document.getElementById('zen-card-cta');
-        if (zenCta) zenCta.textContent = timerRunning ? "Zen Modu'na Dön →" : (timerElapsedSec > 0 ? "Zen Modu'na Devam Et →" : "Zen Modu'nu Başlat →");
+        if (zenCta) zenCta.textContent = timerRunning ? 'Dön →' : (timerElapsedSec > 0 ? 'Devam →' : 'Başlat →');
 
         var subLabel = document.getElementById('timer-sub-label');
         var toggleBtn = document.getElementById('btn-timer-toggle');
