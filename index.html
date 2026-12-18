@@ -832,11 +832,9 @@
             </div>
             <div style="min-width:0;flex:1;">
               <span style="font-size:19px;font-weight:900;color:#fff;display:block;">Zen Modu</span>
-              <p id="zen-card-mode-label" style="font-size:12px;color:var(--text-secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                25 dk Pomodoro • Odaklanmak için dokun
-              </p>
+              <p id="zen-card-mode-label" class="hidden" style="font-size:12px;color:var(--text-secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></p>
             </div>
-            <span id="zen-card-live-badge" class="accent-pill tabular" style="font-size:17px;padding:8px 12px;flex-shrink:0;">25:00</span>
+            <span id="zen-card-live-badge" class="accent-pill tabular hidden" style="font-size:17px;padding:8px 12px;flex-shrink:0;"></span>
           </div>
           <span id="zen-card-cta" class="btn-primary" style="width:100%;padding:12px;border-radius:14px;font-size:13px;text-align:center;display:block;">
             Zen Modu'nu Başlat →
@@ -3535,6 +3533,9 @@
         document.getElementById('zen-card-live-badge').textContent = clockStr;
         document.getElementById('zen-active-title').textContent = cfg.badge;
         document.getElementById('zen-card-mode-label').textContent = cfg.label + (timerRunning ? ' • Aktif akıyor' : ' • Odaklanmak için dokun');
+        var zenActive = timerRunning || timerElapsedSec > 0;
+        document.getElementById('zen-card-live-badge').classList.toggle('hidden', !zenActive);
+        document.getElementById('zen-card-mode-label').classList.toggle('hidden', !zenActive);
         var zenCta = document.getElementById('zen-card-cta');
         if (zenCta) zenCta.textContent = timerRunning ? "Zen Modu'na Dön →" : (timerElapsedSec > 0 ? "Zen Modu'na Devam Et →" : "Zen Modu'nu Başlat →");
 
