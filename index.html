@@ -1500,6 +1500,19 @@
   <!-- =========================================================
        MODAL 3: BAŞARI KARNESİ (GÜNLÜK / HAFTALIK SEÇİMLİ)
        ========================================================= -->
+  <!-- Sayaç açıkken uzun süre uygulamadan uzak kalınınca -->
+  <div id="modal-away-timer" class="modal-backdrop hidden" style="z-index:125;">
+    <div class="modal-card" style="text-align:center;gap:12px;">
+      <div style="font-size:30px;line-height:1;">⏱️</div>
+      <h3 style="font-size:16px;font-weight:900;color:#fff;margin:0;">Sayacın açık kaldı</h3>
+      <p id="away-timer-text" style="font-size:12px;color:#d4d4d8;line-height:1.5;margin:0;"></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" data-action="away-discard" class="btn-secondary" style="padding:11px;border-radius:13px;font-size:12px;">Hayır, ekleme</button>
+        <button type="button" data-action="away-keep" class="btn-primary" style="padding:11px;border-radius:13px;font-size:12px;">Evet, ekle</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Telefonun geri tuşu ana sayfada basılınca: çıkış onayı -->
   <div id="modal-exit-confirm" class="modal-backdrop hidden" style="z-index:120;">
     <div class="modal-card" style="text-align:center;gap:14px;">
@@ -3432,6 +3445,55 @@
         serbest: { label: 'Serbest Kronometre', badge: 'SERBEST KRONOMETRE', totalSec: 0, isStopwatch: true }
       };
 
+      /* =========================================================
+         SAYAÇ SESLERİ (dosya gerektirmez, Web Audio ile üretilir)
+         ========================================================= */
+      var timerAudioCtx = null;
+      function getTimerAudio() {
+        try {
+          if (!timerAudioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            timerAudioCtx = new AC();
+          }
+          if (timerAudioCtx.state === 'suspended') timerAudioCtx.resume();
+          return timerAudioCtx;
+        } catch (e) { return null; }
+      }
+      function playTone(ctx, freq, start, dur, vol) {
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(start);
+        o.stop(start + dur + 0.05);
+      }
+      /* Sayaç başlarken: kısa iki notalı sinyal */
+      function playTimerStartSound() {
+        var ctx = getTimerAudio();
+        if (!ctx) return;
+        var t = ctx.currentTime + 0.02;
+        playTone(ctx, 660, t, 0.18, 0.25);
+        playTone(ctx, 990, t + 0.14, 0.26, 0.25);
+      }
+      /* Geri sayım bitince: yaklaşık 3,5 saniyelik alarm */
+      function playTimerEndSound() {
+        var ctx = getTimerAudio();
+        if (!ctx) return;
+        var t = ctx.currentTime + 0.02;
+        for (var i = 0; i < 4; i++) {
+          var b = t + i * 0.85;
+          playTone(ctx, 880, b, 0.22, 0.32);
+          playTone(ctx, 1175, b + 0.2, 0.22, 0.32);
+          playTone(ctx, 1568, b + 0.4, 0.38, 0.32);
+        }
+      }
+
       var zenModeKey = 'pomo25';
       var timerRemainingSec = ZEN_MODES.pomo25.totalSec;
       var timerElapsedSec = 0;
@@ -3455,8 +3517,13 @@
         if (!cfg.isStopwatch) {
           timerRemainingSec = Math.max(0, cfg.totalSec - timerElapsedSec);
           if (timerRemainingSec <= 0) {
+            /* Önce sayacı durdur: logTimerSession tekrar bu fonksiyonu çağırmasın */
             timerRemainingSec = 0;
+            timerElapsedSec = cfg.totalSec;
+            clearInterval(timerInterval);
+            timerRunning = false;
             updateTimerUI();
+            playTimerEndSound();
             logTimerSession();
             return;
           }
@@ -3534,6 +3601,7 @@
         timerRunning = true;
         timerBaseElapsedSec = timerElapsedSec;
         timerStartTimestamp = Date.now();
+        playTimerStartSound();
         updateTimerUI();
         timerInterval = setInterval(syncZenClockFromWallTime, 500);
       }
@@ -4469,6 +4537,10 @@
         } else if (action === 'open-auth-modal') {
           document.getElementById('modal-profile').classList.add('hidden');
           showOnboarding('auth');
+        } else if (action === 'away-keep') {
+          resolveAwayTimer(true);
+        } else if (action === 'away-discard') {
+          resolveAwayTimer(false);
         } else if (action === 'exit-cancel') {
           document.getElementById('modal-exit-confirm').classList.add('hidden');
           armBackGuard();
@@ -5195,6 +5267,7 @@
             roomTimerRunning = true;
             roomBaseSeconds = roomSeconds;
             roomStartTimestamp = Date.now();
+            playTimerStartSound();
             roomLastCloudSyncTs = Date.now();
             rtBtn.textContent = '⏸ Odada Aktif';
             syncRoomMemberTimerToCloud(true);
@@ -5712,16 +5785,108 @@
       setInterval(checkNewDay, 60000);
 
       /* Wall-clock Sync on Screen Unlock / Tab Focus */
-      document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) {
+      /* =========================================================
+         UNUTULAN SAYAÇ: ileri sayan sayaçlar (oda + Zen serbest) açıkken
+         uygulamadan 30 dk'dan uzun uzak kalınırsa, dönünce bu sürenin
+         çalışma süresine eklenip eklenmeyeceği sorulur.
+         ========================================================= */
+      var AWAY_ASK_MS = 30 * 60 * 1000;
+      var awayInfo = null;      /* { hiddenAt, zen:bool, room:bool, zenElapsed, roomSec } */
+      var awayPending = null;   /* soru açıkken bekleyen bilgi */
+      function zenIsCountUpRunning() {
+        var cfg = ZEN_MODES[zenModeKey] || ZEN_MODES.pomo25;
+        return timerRunning && cfg.isStopwatch;
+      }
+      function onAppHidden() {
+        if (awayPending) return;
+        var zen = zenIsCountUpRunning();
+        var room = roomTimerRunning;
+        if (!zen && !room) { awayInfo = null; return; }
+        if (zen) syncZenClockFromWallTime();
+        if (room) syncRoomClockFromWallTime();
+        awayInfo = { hiddenAt: Date.now(), zen: zen, room: room, zenElapsed: timerElapsedSec, roomSec: roomSeconds };
+        /* Uzakken süre eklenmesin: tik'leri durdur (sayaç saate göre çalıştığı için süre kaybolmaz) */
+        if (zen) clearInterval(timerInterval);
+        if (room) clearInterval(roomInterval);
+      }
+      function resumeCountUpTickers() {
+        if (zenIsCountUpRunning()) {
+          clearInterval(timerInterval);
+          timerInterval = setInterval(syncZenClockFromWallTime, 500);
           syncZenClockFromWallTime();
+        }
+        if (roomTimerRunning) {
+          clearInterval(roomInterval);
+          roomInterval = setInterval(syncRoomClockFromWallTime, 1000);
           syncRoomClockFromWallTime();
+        }
+      }
+      function onAppVisible() {
+        if (awayPending) return;
+        var info = awayInfo;
+        awayInfo = null;
+        if (!info) return;
+        var awayMs = Date.now() - info.hiddenAt;
+        var stillRunning = (info.zen && zenIsCountUpRunning()) || (info.room && roomTimerRunning);
+        if (!stillRunning || awayMs < AWAY_ASK_MS) { resumeCountUpTickers(); return; }
+        awayPending = info;
+        var mins = Math.floor(awayMs / 60000);
+        var dur = mins >= 60 ? Math.floor(mins / 60) + ' sa' + (mins % 60 ? ' ' + (mins % 60) + ' dk' : '') : mins + ' dk';
+        var which = info.zen && info.room ? 'Zen Modu ve oda sayacın' : (info.room ? 'Çalışma Odası sayacın' : 'Zen Modu kronometren');
+        document.getElementById('away-timer-text').textContent =
+          which + ' sen uygulamada yokken ' + dur + ' boyunca açık kaldı. Bu ' + dur + ' çalışma süresine eklensin mi?';
+        document.getElementById('modal-away-timer').classList.remove('hidden');
+      }
+      function resolveAwayTimer(keep) {
+        var info = awayPending;
+        awayPending = null;
+        document.getElementById('modal-away-timer').classList.add('hidden');
+        if (!info) return;
+        if (keep) {
+          resumeCountUpTickers();
+          showToast('Süre çalışmana eklendi ✓');
+          return;
+        }
+        /* Uzakta geçen süreyi at ve sayacı ayrıldığın anda duraklat */
+        if (info.zen && zenIsCountUpRunning()) {
+          clearInterval(timerInterval);
+          timerRunning = false;
+          timerElapsedSec = info.zenElapsed;
+          timerBaseElapsedSec = info.zenElapsed;
+          timerStartTimestamp = 0;
+          updateTimerUI();
+        }
+        if (info.room && roomTimerRunning) {
+          clearInterval(roomInterval);
+          roomTimerRunning = false;
+          roomSeconds = info.roomSec;
+          roomBaseSeconds = info.roomSec;
+          roomStartTimestamp = 0;
+          commitRoomMinutesToToday(true);
+          syncRoomMemberTimerToCloud(false);
+          var rtb = document.getElementById('btn-room-timer-toggle');
+          if (rtb) rtb.textContent = '▶ Devam Et';
+          updateRoomClockDisplay();
+          renderRoomMembersCompact();
+        }
+        showToast('Uzakta geçen süre eklenmedi, sayaç duraklatıldı.');
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { onAppHidden(); return; }
+        onAppVisible();
+        if (!document.hidden) {
+          if (!awayPending) {
+            syncZenClockFromWallTime();
+            syncRoomClockFromWallTime();
+          }
           checkNewDay();
           if (currentUser) pullUserData(false);
         }
       });
 
       window.addEventListener('focus', function () {
+        if (awayPending || awayInfo) return;
         syncZenClockFromWallTime();
         syncRoomClockFromWallTime();
         checkNewDay();
