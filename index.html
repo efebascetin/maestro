@@ -1520,6 +1520,16 @@
     </div>
   </div>
 
+  <div id="modal-app-confirm" class="modal-backdrop hidden" style="z-index:125;">
+    <div class="modal-card" style="text-align:center;gap:14px;">
+      <p id="app-confirm-text" style="font-size:15px;font-weight:800;color:#fff;margin:0;line-height:1.45;white-space:pre-line;"></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" data-action="app-confirm-no" class="btn-secondary" style="padding:11px;border-radius:13px;font-size:13px;">Vazgeç</button>
+        <button type="button" data-action="app-confirm-yes" id="app-confirm-ok" class="btn-primary" style="padding:11px;border-radius:13px;font-size:13px;">Evet</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-karne" class="modal-backdrop hidden">
     <div class="modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -4573,12 +4583,33 @@
 
       var pendingNewQuestionImage = '';
 
-      document.body.addEventListener('click', function (e) {
+      // Tarayıcının confirm() penceresi bazı ortamlarda (uygulama içi tarayıcılar) otomatik iptal ediliyor;
+      // bu yüzden onaylar uygulamanın kendi penceresiyle soruluyor.
+      var appConfirmResolve = null;
+      function appConfirm(msg, okLabel) {
+        if (appConfirmResolve) { var prev = appConfirmResolve; appConfirmResolve = null; prev(false); }
+        document.getElementById('app-confirm-text').textContent = msg;
+        document.getElementById('app-confirm-ok').textContent = okLabel || 'Evet';
+        document.getElementById('modal-app-confirm').classList.remove('hidden');
+        return new Promise(function (resolve) { appConfirmResolve = resolve; });
+      }
+      function closeAppConfirm(value) {
+        document.getElementById('modal-app-confirm').classList.add('hidden');
+        var r = appConfirmResolve;
+        appConfirmResolve = null;
+        if (r) r(!!value);
+      }
+
+      document.body.addEventListener('click', async function (e) {
         var target = e.target.closest('[data-action]');
         if (!target) return;
         var action = target.getAttribute('data-action');
 
-        if (action === 'switch-tab') {
+        if (action === 'app-confirm-yes') {
+          closeAppConfirm(true);
+        } else if (action === 'app-confirm-no') {
+          closeAppConfirm(false);
+        } else if (action === 'switch-tab') {
           switchTab(target.getAttribute('data-tab'));
         } else if (action === 'open-profile') {
           document.getElementById('prof-name-input').value = state.userName || 'Öğrenci';
@@ -4806,7 +4837,7 @@
           var rTo = target.getAttribute('data-restore-to');
           if (!sb || !currentUser || !rFriendId) return;
           var rLeft = typeof state.streakRestoresLeft === 'number' ? state.streakRestoresLeft : 3;
-          if (!confirm(rName + ' ile ' + rTo + ' günlük seriniz geri yüklensin mi?\n\nBu ay kalan hakkın: ' + rLeft + ' / 3 (1 hak kullanılacak)')) return;
+          if (!(await appConfirm(rName + ' ile ' + rTo + ' günlük seriniz geri yüklensin mi?\n\nBu ay kalan hakkın: ' + rLeft + ' / 3 (1 hak kullanılacak)', 'Geri yükle'))) return;
           target.disabled = true;
           sb.rpc('restore_friend_streak', { p_friend: rFriendId }).then(function (res) {
             if (res.error) {
@@ -4827,7 +4858,7 @@
           var delPid = target.getAttribute('data-friend-profile-id') || '';
           var delName = target.getAttribute('data-friend-name') || 'Bu kişi';
           if (!sb || !currentUser || !delPid) return;
-          if (!window.confirm(delName + ' arkadaş listenden çıkarılsın mı?')) return;
+          if (!(await appConfirm(delName + ' arkadaş listenden çıkarılsın mı?', 'Çıkar'))) return;
           sb.rpc('remove_friend', { p_friend: delPid }).then(async function (res) {
             if (res.error) { showToast('Arkadaş çıkarılamadı, tekrar dene.'); return; }
             await loadFriendsFromCloud();
@@ -4998,7 +5029,7 @@
           var delExamId = Number(target.getAttribute('data-exam-id'));
           var delExam = (state.exams || []).find(function (x) { return x.id === delExamId; });
           if (!delExam) return;
-          if (!window.confirm('"' + delExam.name + '" (' + delExam.totalNet.toFixed(2) + ' net) denemesi silinsin mi?')) return;
+          if (!(await appConfirm('"' + delExam.name + '" (' + delExam.totalNet.toFixed(2) + ' net) denemesi silinsin mi?', 'Sil'))) return;
           state.exams = state.exams.filter(function (x) { return x.id !== delExamId; });
           selectedExamId = null;
           saveState();
@@ -5103,7 +5134,7 @@
           solInput.click();
         } else if (action === 'del-pool-question') {
           var delQid = Number(target.getAttribute('data-qid'));
-          if (!window.confirm('Bu soru havuzdan silinsin mi?')) return;
+          if (!(await appConfirm('Bu soru havuzdan silinsin mi?', 'Sil'))) return;
           state.questions = (state.questions || []).filter(function (q) { return q.id !== delQid; });
           saveState();
           renderHavuz();
@@ -5112,7 +5143,7 @@
         } else if (action === 'del-room-question') {
           var delRqid = target.getAttribute('data-rqid');
           if (!sb || !currentUser || !delRqid) return;
-          if (!window.confirm('Bu soruyu odadan silmek istiyor musun? Soruya yüklenen çözümler de silinir.')) return;
+          if (!(await appConfirm('Bu soruyu odadan silmek istiyor musun? Soruya yüklenen çözümler de silinir.', 'Sil'))) return;
           var roomIdForQDel = state.roomId;
           sb.from('room_questions').delete().eq('id', delRqid).eq('author_id', currentUser.id).select('id').then(function (res) {
             if (res.error || !res.data || !res.data.length) { showToast('Soru silinemedi, tekrar dene.'); return; }
@@ -5122,7 +5153,7 @@
         } else if (action === 'del-room-solution') {
           var solId = Number(target.getAttribute('data-sol-id'));
           if (!solId || !sb || !currentUser) return;
-          if (!window.confirm('Çözümün silinsin mi?')) return;
+          if (!(await appConfirm('Çözümün silinsin mi?', 'Sil'))) return;
           var roomIdForDel = state.roomId;
           sb.from('room_solutions').delete().eq('id', solId).then(function (res) {
             if (res.error) { showToast('Çözüm silinemedi, tekrar dene.'); return; }
@@ -5756,9 +5787,10 @@
       }
       function isShown(el) { return el && !el.classList.contains('hidden'); }
       function handleBackInsideApp() {
+        if (isShown(document.getElementById('modal-app-confirm'))) { closeAppConfirm(false); return true; }
         var viewer = document.getElementById('solution-viewer');
         if (viewer) { viewer.remove(); return true; }
-        var modals = Array.prototype.slice.call(document.querySelectorAll('.modal-backdrop')).filter(function (m) { return isShown(m) && m.id !== 'modal-exit-confirm'; });
+        var modals = Array.prototype.slice.call(document.querySelectorAll('.modal-backdrop')).filter(function (m) { return isShown(m) && m.id !== 'modal-exit-confirm' && m.id !== 'modal-app-confirm'; });
         if (modals.length) { modals[modals.length - 1].classList.add('hidden'); return true; }
         var onb = document.getElementById('screen-onboarding');
         if (isShown(onb)) {
