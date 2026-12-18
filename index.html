@@ -1499,6 +1499,18 @@
   <!-- =========================================================
        MODAL 3: BAŞARI KARNESİ (GÜNLÜK / HAFTALIK SEÇİMLİ)
        ========================================================= -->
+  <!-- Telefonun geri tuşu ana sayfada basılınca: çıkış onayı -->
+  <div id="modal-exit-confirm" class="modal-backdrop hidden" style="z-index:120;">
+    <div class="modal-card" style="text-align:center;gap:14px;">
+      <div style="font-size:30px;line-height:1;">👋</div>
+      <h3 style="font-size:16px;font-weight:900;color:#fff;margin:0;">Uygulamadan çıkmak istediğine emin misin?</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" data-action="exit-cancel" class="btn-secondary" style="padding:11px;border-radius:13px;font-size:13px;">Hayır</button>
+        <button type="button" data-action="exit-confirm" class="btn-primary" style="padding:11px;border-radius:13px;font-size:13px;">Evet, çık</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-karne" class="modal-backdrop hidden">
     <div class="modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -4432,6 +4444,20 @@
         } else if (action === 'open-auth-modal') {
           document.getElementById('modal-profile').classList.add('hidden');
           showOnboarding('auth');
+        } else if (action === 'exit-cancel') {
+          document.getElementById('modal-exit-confirm').classList.add('hidden');
+          armBackGuard();
+        } else if (action === 'exit-confirm') {
+          document.getElementById('modal-exit-confirm').classList.add('hidden');
+          appExiting = true;
+          try { window.close(); } catch (e) {}
+          setTimeout(function () {
+            try { history.back(); } catch (e) {}
+            setTimeout(function () {
+              /* Hâlâ açıksa (tarayıcı izin vermedi): bir sonraki geri tuşu uygulamayı kapatır */
+              if (document.visibilityState === 'visible') showToast('Çıkmak için geri tuşuna bir kez daha bas.');
+            }, 400);
+          }, 120);
         } else if (action === 'onb-back') {
           if (state.onboardingDone) hideOnboarding();
         } else if (action === 'onb-skip-auth') {
@@ -5465,6 +5491,58 @@
           showToast('Bu fotoğraf açılamadı, başka bir fotoğraf dene.');
         });
       });
+
+      /* =========================================================
+         TELEFONUN GERİ TUŞU
+         Açık pencere varsa kapatır, başka sekmedeyse Ana Sayfa'ya döner,
+         Ana Sayfa'daysa "çıkmak istediğine emin misin?" diye sorar.
+         ========================================================= */
+      var backGuardArmed = false;
+      var appExiting = false;
+      function armBackGuard() {
+        if (appExiting || backGuardArmed) return;
+        try { history.pushState({ maestroGuard: true }, ''); backGuardArmed = true; } catch (e) {}
+      }
+      function isShown(el) { return el && !el.classList.contains('hidden'); }
+      function handleBackInsideApp() {
+        var viewer = document.getElementById('solution-viewer');
+        if (viewer) { viewer.remove(); return true; }
+        var modals = Array.prototype.slice.call(document.querySelectorAll('.modal-backdrop')).filter(function (m) { return isShown(m) && m.id !== 'modal-exit-confirm'; });
+        if (modals.length) { modals[modals.length - 1].classList.add('hidden'); return true; }
+        var onb = document.getElementById('screen-onboarding');
+        if (isShown(onb)) {
+          if (state.onboardingDone && isShown(document.getElementById('onb-step-auth'))) { hideOnboarding(); return true; }
+          return false;
+        }
+        var sheets = Array.prototype.slice.call(document.querySelectorAll('.fullscreen-sheet')).filter(function (sh) { return isShown(sh) && sh.id !== 'screen-onboarding'; });
+        if (sheets.length) {
+          var sheet = sheets[sheets.length - 1];
+          var closer = sheet.querySelector('[data-action^="close"], [data-action$="-close"], [data-action*="close-"]');
+          if (closer) closer.click(); else sheet.classList.add('hidden');
+          return true;
+        }
+        var homeView = document.getElementById('view-bugun');
+        if (homeView && homeView.classList.contains('hidden')) { switchTab('bugun'); return true; }
+        return false;
+      }
+      (function bindBackGuard() {
+        if (!window.history || !history.pushState) return;
+        armBackGuard();
+        window.addEventListener('popstate', function () {
+          backGuardArmed = false;
+          if (appExiting) return;
+          var exitModal = document.getElementById('modal-exit-confirm');
+          if (isShown(exitModal)) {
+            /* Onay açıkken tekrar geri: çıkışı onayla */
+            exitModal.classList.add('hidden');
+            appExiting = true;
+            return;
+          }
+          if (handleBackInsideApp()) { armBackGuard(); return; }
+          /* Ana sayfadayız: koruma yeniden kurulmadan onay sor; "Hayır" derse kurulur */
+          exitModal.classList.remove('hidden');
+        });
+      })();
 
       /* Swipe Gestures on Daily Plan Card (Left -> Next Day, Right -> Prev Day) */
       (function bindPlanSwipe() {
