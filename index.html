@@ -4402,7 +4402,8 @@
             try {
               var res = await sb.auth.signInWithOAuth({
                 provider: prov,
-                options: { redirectTo: redirectUrl }
+                /* Her girişte Google hesap seçme ekranını göster (çıkış sonrası otomatik aynı hesaba girmesin) */
+                options: { redirectTo: redirectUrl, queryParams: prov === 'google' ? { prompt: 'select_account' } : undefined }
               });
               if (res.error) setOnbAuthMsg(provName + ' girişi başlatılamadı: ' + res.error.message);
             } catch (e2) {
