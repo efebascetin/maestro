@@ -839,7 +839,7 @@
           </div>
           <div>
             <label for="home-note-input" style="font-size:10px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent-bright);display:block;margin-bottom:6px;">📝 Not Bırak</label>
-            <textarea id="home-note-input" rows="3" maxlength="2000" placeholder="Kendine bir not yaz… (Örn: Bugün türevin tanımını tekrar et)" style="width:100%;resize:vertical;min-height:76px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.45;color:#fff;font-family:inherit;"></textarea>
+            <textarea id="home-note-input" rows="3" maxlength="2000" placeholder="Kendine bir not yaz…" style="width:100%;resize:vertical;min-height:76px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.45;color:#fff;font-family:inherit;"></textarea>
           </div>
         </div>
 
@@ -5694,9 +5694,13 @@
          ========================================================= */
       var backGuardArmed = false;
       var appExiting = false;
+      var guardHref = location.href;
+      /* Google/e-posta girişinden dönüşte adreste oturum bilgisi bulunur; giriş kütüphanesi
+         bunu adresten silerken tarayıcı bir "geri" olayı üretir. Bu bir geri tuşu değildir. */
+      var AUTH_URL_RE = /access_token=|refresh_token=|error_description=|[?&]code=/;
       function armBackGuard() {
         if (appExiting || backGuardArmed) return;
-        try { history.pushState({ maestroGuard: true }, ''); backGuardArmed = true; } catch (e) {}
+        try { history.pushState({ maestroGuard: true }, ''); backGuardArmed = true; guardHref = location.href; } catch (e) {}
       }
       function isShown(el) { return el && !el.classList.contains('hidden'); }
       function handleBackInsideApp() {
@@ -5724,7 +5728,14 @@
         if (!window.history || !history.pushState) return;
         armBackGuard();
         window.addEventListener('popstate', function () {
+          if (AUTH_URL_RE.test(guardHref) && location.href !== guardHref) {
+            /* Girişten sonra adres temizlendi: koruma hâlâ yerinde, kullanıcı geri tuşuna basmadı */
+            guardHref = location.href;
+            backGuardArmed = true;
+            return;
+          }
           backGuardArmed = false;
+          guardHref = location.href;
           if (appExiting) return;
           var exitModal = document.getElementById('modal-exit-confirm');
           if (isShown(exitModal)) {
