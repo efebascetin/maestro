@@ -4486,17 +4486,40 @@
           var wDone = wTasks.filter(function (t) { return t.done; }).length;
           score = Math.round((wTasks.length ? (wDone / wTasks.length) * 50 : 0) + Math.min(total / (7 * 180), 1) * (wTasks.length ? 50 : 100));
 
-          var bars = days.map(function (d) {
+          function shortMins(m) {
+            m = Math.round(m);
+            if (m < 60) return m + ' dk';
+            var h = Math.round(m / 6) / 10;
+            return String(h).replace('.', ',') + ' sa';
+          }
+          var avgPct = total > 0 ? Math.round(((total / 7) / maxMins) * 100) : 0;
+          var cols = days.map(function (d) {
             var pct = Math.round((d.mins / maxMins) * 100);
             var isToday = d.key === todayKey;
+            var isBest = d.mins > 0 && d.key === best.key;
             return (
-              '<div style="display:grid;grid-template-columns:34px minmax(0,1fr) 62px;align-items:center;gap:8px;">' +
-                '<span style="font-size:11px;font-weight:800;color:' + (isToday ? '#fff' : 'var(--text-secondary)') + ';">' + TR_WEEKDAYS_SHORT[d.date.getDay()] + '</span>' +
-                '<div style="height:8px;background:rgba(255,255,255,0.07);border-radius:999px;overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:' + (isToday ? 'var(--accent-bright)' : 'var(--accent-mid)') + ';border-radius:999px;"></div></div>' +
-                '<span class="tabular" style="font-size:11px;font-weight:800;color:#e4e4e7;text-align:right;">' + formatMinutesLong(d.mins) + '</span>' +
+              '<div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;position:relative;z-index:1;">' +
+                (d.mins > 0 ? '<span class="tabular" style="font-size:9px;font-weight:800;color:' + (isBest || isToday ? '#fff' : '#d4d4d8') + ';margin-bottom:3px;white-space:nowrap;">' + shortMins(d.mins) + '</span>' : '') +
+                '<div style="width:100%;max-width:30px;height:' + (d.mins > 0 ? pct : 0) + '%;min-height:' + (d.mins > 0 ? 4 : 3) + 'px;border-radius:7px 7px 2px 2px;background:' +
+                  (d.mins > 0 ? (isToday ? 'linear-gradient(180deg,var(--accent-bright),var(--accent))' : 'linear-gradient(180deg,var(--accent-mid),var(--accent))') : 'rgba(255,255,255,0.08)') +
+                  ';' + (isToday && d.mins > 0 ? 'box-shadow:0 0 12px var(--accent-glow);' : '') + '"></div>' +
               '</div>'
             );
           }).join('');
+          var dayLabels = days.map(function (d) {
+            var isToday = d.key === todayKey;
+            return '<span style="flex:1;text-align:center;font-size:10px;font-weight:800;color:' + (isToday ? '#fff' : 'var(--text-secondary)') + ';">' + (isToday ? 'Bugün' : TR_WEEKDAYS_SHORT[d.date.getDay()]) + '</span>';
+          }).join('');
+          var avgLine = total > 0
+            ? '<div style="position:absolute;left:0;right:0;bottom:' + avgPct + '%;border-top:1px dashed rgba(255,255,255,0.35);pointer-events:none;z-index:2;">' +
+                '<span style="position:absolute;right:0;top:-13px;font-size:8px;font-weight:800;color:var(--text-secondary);background:rgba(0,0,0,0.55);padding:0 4px;border-radius:4px;">ORT</span></div>'
+            : '';
+          var bars =
+            '<div style="background:rgba(0,0,0,0.35);border-radius:14px;padding:10px 10px 8px;">' +
+              '<div style="font-size:10px;font-weight:800;color:var(--text-secondary);letter-spacing:0.04em;margin-bottom:4px;">GÜNLÜK ÇALIŞMA SÜRESİ</div>' +
+              '<div style="position:relative;height:120px;margin-top:16px;display:flex;align-items:flex-end;gap:6px;border-bottom:1px solid rgba(255,255,255,0.12);">' + avgLine + cols + '</div>' +
+              '<div style="display:flex;gap:6px;margin-top:6px;">' + dayLabels + '</div>' +
+            '</div>';
 
           var rangeLabel = days[0].date.getDate() + ' ' + TR_MONTHS[days[0].date.getMonth()] + ' – ' + days[6].date.getDate() + ' ' + TR_MONTHS[days[6].date.getMonth()];
 
@@ -4511,7 +4534,7 @@
               karneStatBox('Günlük Ort.', formatMinutesLong(total / 7)) +
               karneStatBox('Görev', wDone + ' / ' + wTasks.length) +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' + bars + '</div>' +
+            bars +
             '<div style="font-size:11px;color:var(--text-secondary);border-top:1px solid rgba(255,255,255,0.08);padding-top:8px;line-height:1.6;">' +
               'Aktif gün: <strong style="color:#fff;">' + activeDays + ' / 7</strong> • En iyi gün: <strong style="color:#fff;">' +
               (best.mins ? TR_WEEKDAYS[best.date.getDay()] + ' (' + formatMinutesLong(best.mins) + ')' : '—') + '</strong><br>' +
