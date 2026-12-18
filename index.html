@@ -807,11 +807,16 @@
             </button>
           </div>
 
-          <!-- Golden Reminders for selected day (Excluded from task counts) -->
-          <div id="daily-reminders-container" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+          <!-- Kaydırma animasyonu: gün değişince liste yumuşakça kayar -->
+          <div style="overflow:hidden;margin:0 -4px;padding:0 4px;">
+            <div id="plan-slide-area" style="will-change:transform;">
+              <!-- Golden Reminders for selected day (Excluded from task counts) -->
+              <div id="daily-reminders-container" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
 
-          <!-- Tasks for selected day -->
-          <div id="daily-tasks-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+              <!-- Tasks for selected day -->
+              <div id="daily-tasks-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+          </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
             <span style="font-size:10px;color:var(--text-secondary);font-weight:700;">← Sola kaydır: Sonraki gün</span>
@@ -1338,6 +1343,9 @@
           </p>
         </div>
       </div>
+
+      <!-- Profili olan kullanıcı giriş ekranından ana sayfaya dönebilir -->
+      <button type="button" id="onb-back-btn" data-action="onb-back" class="hidden" aria-label="Ana sayfaya dön" style="position:fixed;top:calc(env(safe-area-inset-top, 0px) + 14px);right:14px;z-index:5;display:flex;align-items:center;gap:5px;padding:8px 13px;border-radius:999px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:12px;font-weight:800;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);">← Geri</button>
 
       <!-- STEP 1: 3 AUTH OPTIONS (GOOGLE / APPLE / EMAIL) -->
       <div id="onb-step-auth" class="glass-card" style="padding:18px;display:flex;flex-direction:column;gap:10px;">
@@ -2479,6 +2487,7 @@
               return {
                 id: rq.id,
                 author: rq.author_name,
+                authorId: rq.author_id || '',
                 subject: rq.subject,
                 topic: rq.topic || 'Genel',
                 note: rq.note || '',
@@ -2575,6 +2584,8 @@
         if (step === 'profile') {
           stepAuth.classList.add('hidden');
           stepProf.classList.remove('hidden');
+          var backBtnP = document.getElementById('onb-back-btn');
+          if (backBtnP) backBtnP.classList.add('hidden');
           document.getElementById('onb-hero-title').textContent = 'Profilini Oluştur';
           document.getElementById('onb-hero-sub').textContent = 'Sana özel çalışma planı ve arkadaş serisi için son adım.';
           var meta = (currentUser && currentUser.user_metadata) || {};
@@ -2593,6 +2604,8 @@
             authOpts.style.pointerEvents = offline ? 'none' : '';
           }
           document.getElementById('onb-hero-title').textContent = 'Hoş Geldin';
+          var backBtn = document.getElementById('onb-back-btn');
+          if (backBtn) backBtn.classList.toggle('hidden', !state.onboardingDone);
           document.getElementById('onb-hero-sub').textContent = 'Çalışma planın, ortak soru havuzun ve canlı odalar için hesabınla giriş yap.';
         }
         scr.classList.remove('hidden');
@@ -3143,8 +3156,45 @@
       var planDayOffset = 0;
 
       function shiftPlanDay(delta) {
-        planDayOffset += delta;
-        renderBugun();
+        animatePlanChange(delta > 0 ? 1 : -1, function () {
+          planDayOffset += delta;
+          renderBugun();
+        });
+      }
+
+      /* Günlük plan listesini yumuşakça kaydırarak değiştirir (dir: 1 = sonraki gün, sola kayar) */
+      var planSlideBusy = false;
+      function animatePlanChange(dir, applyChange, fromDragPx) {
+        var area = document.getElementById('plan-slide-area');
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!area || reduce || planSlideBusy || !dir) {
+          applyChange();
+          if (area) { area.style.transition = ''; area.style.transform = ''; area.style.opacity = ''; }
+          return;
+        }
+        planSlideBusy = true;
+        var w = area.offsetWidth || 320;
+        var outX = -dir * w * 0.55;
+        area.style.transition = 'transform 0.22s cubic-bezier(0.4, 0, 1, 1), opacity 0.22s ease-in';
+        if (fromDragPx !== undefined) area.getBoundingClientRect();
+        area.style.transform = 'translateX(' + outX + 'px)';
+        area.style.opacity = '0';
+        setTimeout(function () {
+          applyChange();
+          area.style.transition = 'none';
+          area.style.transform = 'translateX(' + (dir * w * 0.55) + 'px)';
+          area.style.opacity = '0';
+          area.getBoundingClientRect();
+          area.style.transition = 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease-out';
+          area.style.transform = 'translateX(0)';
+          area.style.opacity = '1';
+          setTimeout(function () {
+            area.style.transition = '';
+            area.style.transform = '';
+            area.style.opacity = '';
+            planSlideBusy = false;
+          }, 360);
+        }, 220);
       }
 
       function addDailyTask(text, targetDateKey, branch) {
@@ -3798,7 +3848,10 @@
               '<p style="font-size:12px;color:#e4e4e7;line-height:1.45;">' + escapeHtml(q.text) + '</p>' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
                 '<span style="font-size:10px;color:var(--text-muted);font-weight:700;">Sebep: ' + escapeHtml(q.reason || 'Bilgi Eksiği') + '</span>' +
-                '<button type="button" data-action="open-pool-board" data-qid="' + q.id + '" class="btn-primary" style="font-size:11px;padding:8px 13px;border-radius:12px;">✏️ Tahtada Çöz & AI</button>' +
+                '<div style="display:flex;align-items:center;gap:6px;">' +
+                  '<button type="button" data-action="del-pool-question" data-qid="' + q.id + '" title="Soruyu Sil" aria-label="Soruyu sil" style="font-size:12px;padding:7px 10px;border-radius:11px;color:#fca5a5;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.28);">🗑</button>' +
+                  '<button type="button" data-action="open-pool-board" data-qid="' + q.id + '" class="btn-primary" style="font-size:11px;padding:8px 13px;border-radius:12px;">✏️ Tahtada Çöz & AI</button>' +
+                '</div>' +
               '</div>' +
             '</div>'
           );
@@ -4144,6 +4197,9 @@
                 '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
                   '<strong style="font-size:13px;color:#fff;">' + escapeHtml(rq.author) + '</strong>' +
                   '<span class="accent-pill">' + escapeHtml(rq.subject) + '</span>' +
+                  ((currentUser && rq.authorId && rq.authorId === currentUser.id)
+                    ? '<button type="button" data-action="del-room-question" data-rqid="' + rq.id + '" title="Sorumu Sil" aria-label="Sorumu sil" style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;color:#fca5a5;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.28);">🗑 Sil</button>'
+                    : '') +
                 '</div>' +
                 '<span style="font-size:10px;font-weight:900;padding:4px 9px;border-radius:999px;background:' + (rq.solved ? 'rgba(16,185,129,0.18)' : 'rgba(251,191,36,0.16)') + ';color:' + (rq.solved ? '#6ee7b7' : '#fde68a') + ';">' +
                   (rq.solved ? ('✓ Çözüldü (' + escapeHtml(rq.solvedBy || 'Oda') + ')') : '⏳ Çözüm Bekliyor') +
@@ -4376,6 +4432,8 @@
         } else if (action === 'open-auth-modal') {
           document.getElementById('modal-profile').classList.add('hidden');
           showOnboarding('auth');
+        } else if (action === 'onb-back') {
+          if (state.onboardingDone) hideOnboarding();
         } else if (action === 'onb-skip-auth') {
           if (state.onboardingDone) hideOnboarding();
           else showOnboarding('profile');
@@ -4820,6 +4878,24 @@
           var solInput = document.getElementById('room-solution-input');
           solInput.value = '';
           solInput.click();
+        } else if (action === 'del-pool-question') {
+          var delQid = Number(target.getAttribute('data-qid'));
+          if (!window.confirm('Bu soru havuzdan silinsin mi?')) return;
+          state.questions = (state.questions || []).filter(function (q) { return q.id !== delQid; });
+          saveState();
+          renderHavuz();
+          if (typeof renderErrorRadarCompact === 'function') renderErrorRadarCompact();
+          showToast('Soru silindi.');
+        } else if (action === 'del-room-question') {
+          var delRqid = target.getAttribute('data-rqid');
+          if (!sb || !currentUser || !delRqid) return;
+          if (!window.confirm('Bu soruyu odadan silmek istiyor musun? Soruya yüklenen çözümler de silinir.')) return;
+          var roomIdForQDel = state.roomId;
+          sb.from('room_questions').delete().eq('id', delRqid).eq('author_id', currentUser.id).select('id').then(function (res) {
+            if (res.error || !res.data || !res.data.length) { showToast('Soru silinemedi, tekrar dene.'); return; }
+            showToast('Sorun odadan silindi.');
+            loadRoomDataFromCloud(roomIdForQDel);
+          });
         } else if (action === 'del-room-solution') {
           var solId = Number(target.getAttribute('data-sol-id'));
           if (!solId || !sb || !currentUser) return;
@@ -5395,19 +5471,52 @@
         var card = document.getElementById('plan-hero-card');
         var touchStartX = 0;
         var touchStartY = 0;
+        var dragging = false;
+        var decided = false;
+        function slideArea() { return document.getElementById('plan-slide-area'); }
         card.addEventListener('touchstart', function (e) {
-          if (!e.touches || !e.touches[0]) return;
+          if (!e.touches || !e.touches[0] || planSlideBusy) return;
           touchStartX = e.touches[0].clientX;
           touchStartY = e.touches[0].clientY;
+          dragging = false;
+          decided = false;
+        }, { passive: true });
+
+        /* Parmağı takip et: liste parmakla birlikte yavaşça kayar */
+        card.addEventListener('touchmove', function (e) {
+          if (!e.touches || !e.touches[0] || planSlideBusy) return;
+          var dx = e.touches[0].clientX - touchStartX;
+          var dy = e.touches[0].clientY - touchStartY;
+          if (!decided && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+            decided = true;
+            dragging = Math.abs(dx) > Math.abs(dy) * 1.2;
+          }
+          if (!dragging) return;
+          var area = slideArea();
+          if (!area) return;
+          area.style.transition = 'none';
+          area.style.transform = 'translateX(' + (dx * 0.6) + 'px)';
+          area.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 420));
         }, { passive: true });
 
         card.addEventListener('touchend', function (e) {
           if (!e.changedTouches || !e.changedTouches[0]) return;
           var dx = e.changedTouches[0].clientX - touchStartX;
           var dy = e.changedTouches[0].clientY - touchStartY;
+          var area = slideArea();
           if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-            shiftPlanDay(dx < 0 ? 1 : -1);
+            var dir = dx < 0 ? 1 : -1;
+            animatePlanChange(dir, function () {
+              planDayOffset += dir;
+              renderBugun();
+            }, dx * 0.6);
+          } else if (area && dragging) {
+            /* Yeterince kaydırılmadı: yerine yumuşakça geri dön */
+            area.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease-out';
+            area.style.transform = 'translateX(0)';
+            area.style.opacity = '1';
           }
+          dragging = false;
         }, { passive: true });
       })();
 
