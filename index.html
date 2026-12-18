@@ -2314,7 +2314,23 @@
       }
 
       /* Ortak arkadaş serisi için: gün gün tamamlanan görev sayısını buluta gönder (son 60 gün) */
+      /* Buluta gönderilen günlük görev sayıları cihazda saklanır: sayfa yenilense de
+         bir görevin işareti kaldırılınca o günün sayısı bulutta da düşürülür */
+      var ACTIVITY_SENT_KEY = 'maestro_activity_sent_v1';
       var activitySent = {};
+      var activitySentUser = null;
+      function loadActivitySent() {
+        if (!currentUser || activitySentUser === currentUser.id) return;
+        activitySentUser = currentUser.id;
+        activitySent = {};
+        try {
+          var saved = JSON.parse(localStorage.getItem(ACTIVITY_SENT_KEY) || 'null');
+          if (saved && saved.userId === currentUser.id && saved.sent) activitySent = saved.sent;
+        } catch (e) {}
+      }
+      function saveActivitySent() {
+        try { localStorage.setItem(ACTIVITY_SENT_KEY, JSON.stringify({ userId: activitySentUser, sent: activitySent })); } catch (e) {}
+      }
       var activitySyncTimer = null;
       function scheduleActivitySync() {
         if (typeof sb === 'undefined' || !sb || !currentUser) return;
@@ -2329,9 +2345,14 @@
       async function syncActivityToCloud() {
         activitySyncTimer = null;
         if (!sb || !currentUser) return;
+        loadActivitySent();
         var todayKey = getOffsetDateKey(0);
         var oldestKey = getOffsetDateKey(-60);
         var counts = {};
+        /* Bu cihaz bugünü hiç göndermediyse, cihazdaki veriler buluttan güncellendikten sonra
+           bugünün sayısını (0 olsa bile) bir kez gönder: eski bir "tamamlandı" kaydı kalmasın */
+        var userDataSettled = !userDataAvailable || (userDataLastPull > 0 && !userDataBusy);
+        if (userDataSettled && !(todayKey in activitySent)) counts[todayKey] = 0;
         (state.tasks || []).forEach(function (t) {
           if (t.done && t.dateKey && t.dateKey <= todayKey && t.dateKey >= oldestKey) {
             counts[t.dateKey] = (counts[t.dateKey] || 0) + 1;
@@ -2346,6 +2367,8 @@
           var res = await sb.from('daily_activity').upsert(rows, { onConflict: 'user_id,day' });
           if (!res.error) {
             rows.forEach(function (r) { activitySent[r.day] = r.tasks_done; });
+            Object.keys(activitySent).forEach(function (k) { if (k < oldestKey) delete activitySent[k]; });
+            saveActivitySent();
             return true;
           }
         } catch (e) {}
@@ -2833,6 +2856,8 @@
         } catch (e) {
         } finally {
           userDataBusy = false;
+          /* Veriler buluttan güncellendi: günlük görev sayılarını da tazele */
+          scheduleActivitySync();
         }
       }
 
