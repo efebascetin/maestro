@@ -1486,6 +1486,7 @@
         <span class="accent-pill">EN UZUN ORTAK SERİ</span>
         <div id="friend-streak-hero-days" style="font-size:26px;font-weight:900;color:#fff;margin-top:4px;">9 Gün 🔥</div>
         <p style="font-size:11px;color:#d4d4d8;margin-top:2px;">Çalışma arkadaşlarınla hedefi bozmadan devam ediyorsun!</p>
+        <p id="friend-restores-left" class="hidden" style="font-size:10px;font-weight:800;color:var(--text-secondary);margin-top:6px;"></p>
       </div>
 
       <div id="friend-streak-list" style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto;"></div>
@@ -2414,9 +2415,18 @@
             var stRes = await sb.rpc('get_friend_streaks');
             if (!stRes.error && stRes.data) {
               var streakById = {};
-              stRes.data.forEach(function (x) { streakById[x.friend_id] = x.streak || 0; });
-              state.friends.forEach(function (f) { f.streak = streakById[f.profileId] || 0; });
+              var restoreById = {};
+              stRes.data.forEach(function (x) {
+                streakById[x.friend_id] = x.streak || 0;
+                restoreById[x.friend_id] = x.restorable_streak || 0;
+              });
+              state.friends.forEach(function (f) {
+                f.streak = streakById[f.profileId] || 0;
+                f.restorableStreak = restoreById[f.profileId] || 0;
+              });
             }
+            var rlRes = await sb.rpc('get_streak_restores_left');
+            if (!rlRes.error && typeof rlRes.data === 'number') state.streakRestoresLeft = rlRes.data;
           }
           var reqRes = await sb
             .from('friend_requests')
@@ -3076,9 +3086,22 @@
           renderHeader();
           return;
         }
+        var restoresLeft = typeof state.streakRestoresLeft === 'number' ? state.streakRestoresLeft : null;
+        var rlEl = document.getElementById('friend-restores-left');
+        if (rlEl) {
+          rlEl.classList.toggle('hidden', restoresLeft === null);
+          rlEl.textContent = '🔁 Bu ay kalan seri geri yükleme hakkın: ' + (restoresLeft === null ? 0 : restoresLeft) + ' / 3';
+        }
         listEl.innerHTML = friends.map(function (f) {
+          var restoreHtml = '';
+          if (f.restorableStreak > 0) {
+            restoreHtml = (restoresLeft === null || restoresLeft > 0)
+              ? '<button type="button" data-action="restore-friend-streak" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" data-restore-to="' + f.restorableStreak + '" style="width:100%;margin-top:8px;padding:8px 10px;border-radius:11px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:11px;font-weight:900;">🔁 Seri koptu! ' + f.restorableStreak + ' günlük seriyi geri yükle</button>'
+              : '<div style="margin-top:8px;font-size:10px;font-weight:800;color:var(--text-secondary);text-align:center;">Seri koptu. Bu ay geri yükleme hakkın kalmadı.</div>';
+          }
           return (
-            '<div style="display:flex;align-items:center;justify-content:space-between;background:#07070a;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:10px 12px;">' +
+            '<div style="background:#07070a;border:1px solid ' + (f.restorableStreak > 0 ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.08)') + ';border-radius:14px;padding:10px 12px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
               '<div>' +
                 '<div style="display:flex;align-items:center;gap:6px;">' +
                   '<strong style="font-size:13px;color:#fff;">' + escapeHtml(f.name) + '</strong>' +
@@ -3090,6 +3113,8 @@
                 '<button type="button" data-action="nudge-one-friend" data-friend-name="' + escapeHtml(f.name) + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" style="width:28px;height:28px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-border);font-size:13px;display:inline-flex;align-items:center;justify-content:center;" title="Arkadaşı Dürt">🫵</button>' +
                 '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" style="color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 6px;" title="Arkadaşı Çıkar">✕</button>' +
               '</div>' +
+            '</div>' +
+            restoreHtml +
             '</div>'
           );
         }).join('');
@@ -4633,6 +4658,29 @@
             var who = (res.data && res.data.name) || 'Arkadaşın';
             showToast(accept ? (who + ' ile artık arkadaşsınız 🤝') : 'İstek reddedildi.');
           });
+        } else if (action === 'restore-friend-streak') {
+          var rFriendId = target.getAttribute('data-friend-profile-id');
+          var rName = target.getAttribute('data-friend-name') || 'arkadaşın';
+          var rTo = target.getAttribute('data-restore-to');
+          if (!sb || !currentUser || !rFriendId) return;
+          var rLeft = typeof state.streakRestoresLeft === 'number' ? state.streakRestoresLeft : 3;
+          if (!confirm(rName + ' ile ' + rTo + ' günlük seriniz geri yüklensin mi?\n\nBu ay kalan hakkın: ' + rLeft + ' / 3 (1 hak kullanılacak)')) return;
+          target.disabled = true;
+          sb.rpc('restore_friend_streak', { p_friend: rFriendId }).then(function (res) {
+            if (res.error) {
+              var msg = String(res.error.message || '');
+              if (msg.indexOf('no_restores_left') >= 0) showToast('Bu ay geri yükleme hakkın kalmadı.');
+              else if (msg.indexOf('nothing_to_restore') >= 0) showToast('Geri yüklenecek bir seri yok.');
+              else showToast('Seri geri yüklenemedi. Tekrar dene.');
+              target.disabled = false;
+              loadFriendsFromCloud();
+              return;
+            }
+            var row = res.data && res.data[0];
+            if (row) state.streakRestoresLeft = row.restores_left;
+            showToast('🔥 Seri geri yüklendi! ' + (row ? row.streak : rTo) + ' gün');
+            loadFriendsFromCloud();
+          });
         } else if (action === 'del-friend') {
           var delPid = target.getAttribute('data-friend-profile-id') || '';
           var delName = target.getAttribute('data-friend-name') || 'Bu kişi';
@@ -5017,13 +5065,24 @@
           var inkUrl = document.getElementById('board-canvas').toDataURL('image/png');
           var solverName = state.userName || 'Öğrenci';
           if (sb && currentUser && state.roomId) {
-            sb.from('room_questions').update({
-              drawing_data: inkUrl,
-              solved: true,
-              solved_by: solverName
-            }).eq('id', activeBoardQuestionId).then(function () {
-              loadRoomDataFromCloud(state.roomId);
+            var boardRqid = activeBoardQuestionId;
+            var boardRoomId = state.roomId;
+            var sendBtn = document.getElementById('btn-board-send-oda');
+            sendBtn.disabled = true;
+            showToast('Çözümün paylaşılıyor…');
+            composeBoardImage().then(function (blob) {
+              return saveRoomSolutionBlob(boardRqid, boardRoomId, blob);
+            }).then(function (ok) {
+              sendBtn.disabled = false;
+              if (ok) {
+                document.getElementById('sheet-drawing-board').classList.add('hidden');
+                showToast('Çözümün odaya gönderildi 🤝');
+              }
+            }).catch(function () {
+              sendBtn.disabled = false;
+              showToast('Çözüm paylaşılamadı, tekrar dene.');
             });
+            return;
           } else {
             state.roomQuestions = state.roomQuestions.map(function (rq) {
               if (rq.id === activeBoardQuestionId) {
@@ -5443,6 +5502,62 @@
         document.body.appendChild(wrap);
       }
 
+      /* Bir çözüm resmini odaya kaydeder: depoya yükler, "Çözümler" kutusuna ekler */
+      async function saveRoomSolutionBlob(rqid, roomIdAtStart, blob) {
+        var path = roomIdAtStart + '/' + rqid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.jpg';
+        var up = await sb.storage.from('room-solutions').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+        if (up.error) { showToast('Çözüm yüklenemedi, tekrar dene.'); return false; }
+        var pub = sb.storage.from('room-solutions').getPublicUrl(path);
+        var url = pub && pub.data && pub.data.publicUrl;
+        var who = state.userName || 'Öğrenci';
+        var ins = await sb.from('room_solutions').insert({
+          question_id: Number(rqid),
+          room_id: roomIdAtStart,
+          author_name: who,
+          image_url: url
+        });
+        if (ins.error) { showToast('Çözüm kaydedilemedi, tekrar dene.'); return false; }
+        var qNow = (state.roomQuestions || []).find(function (q) { return String(q.id) === String(rqid); });
+        if (qNow && !qNow.solved) {
+          await sb.from('room_questions').update({ solved: true, solved_by: who }).eq('id', rqid);
+        }
+        await loadRoomDataFromCloud(roomIdAtStart);
+        return true;
+      }
+
+      /* Tahtadaki soru görselini ve çizimi tek bir JPEG'de birleştirir */
+      function composeBoardImage() {
+        return new Promise(function (resolve, reject) {
+          var ink = document.getElementById('board-canvas');
+          var bgEl = document.getElementById('board-bg-image');
+          var w = ink.width, h = ink.height;
+          var scale = Math.min(2, 1600 / Math.max(w, h)) || 1;
+          var out = document.createElement('canvas');
+          out.width = Math.round(w * scale);
+          out.height = Math.round(h * scale);
+          var ctx = out.getContext('2d');
+          ctx.fillStyle = '#08080b';
+          ctx.fillRect(0, 0, out.width, out.height);
+          function finish() {
+            ctx.drawImage(ink, 0, 0, out.width, out.height);
+            out.toBlob(function (b) { b ? resolve(b) : reject(new Error('blob')); }, 'image/jpeg', 0.85);
+          }
+          var src = bgEl && bgEl.getAttribute('src');
+          if (!src) { finish(); return; }
+          var img = new Image();
+          if (!/^data:/.test(src)) img.crossOrigin = 'anonymous';
+          img.onload = function () {
+            /* object-fit: contain ile aynı yerleşim */
+            var r = Math.min(out.width / img.naturalWidth, out.height / img.naturalHeight);
+            var dw = img.naturalWidth * r, dh = img.naturalHeight * r;
+            try { ctx.drawImage(img, (out.width - dw) / 2, (out.height - dh) / 2, dw, dh); } catch (e) {}
+            finish();
+          };
+          img.onerror = finish;
+          img.src = src;
+        });
+      }
+
       document.getElementById('room-solution-input').addEventListener('change', function () {
         var file = this.files && this.files[0];
         var rqid = pendingSolutionRqid;
@@ -5452,25 +5567,7 @@
         var roomIdAtStart = state.roomId;
         showToast('Çözüm yükleniyor…');
         compressImageFile(file, 1600, 0.82).then(async function (blob) {
-          var path = roomIdAtStart + '/' + rqid + '-' + Date.now() + '.jpg';
-          var up = await sb.storage.from('room-solutions').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
-          if (up.error) { showToast('Çözüm yüklenemedi, tekrar dene.'); return; }
-          var pub = sb.storage.from('room-solutions').getPublicUrl(path);
-          var url = pub && pub.data && pub.data.publicUrl;
-          var who = state.userName || 'Öğrenci';
-          var ins = await sb.from('room_solutions').insert({
-            question_id: Number(rqid),
-            room_id: roomIdAtStart,
-            author_name: who,
-            image_url: url
-          });
-          if (ins.error) { showToast('Çözüm kaydedilemedi, tekrar dene.'); return; }
-          var qNow = (state.roomQuestions || []).find(function (q) { return String(q.id) === String(rqid); });
-          if (qNow && !qNow.solved) {
-            await sb.from('room_questions').update({ solved: true, solved_by: who }).eq('id', rqid);
-          }
-          await loadRoomDataFromCloud(roomIdAtStart);
-          showToast('Çözüm yüklendi ✓ Odadaki herkes görebilir.');
+          if (await saveRoomSolutionBlob(rqid, roomIdAtStart, blob)) showToast('Çözüm yüklendi ✓ Odadaki herkes görebilir.');
         }).catch(function () {
           showToast('Resim okunamadı, başka bir resim dene.');
         });
