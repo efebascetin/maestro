@@ -2487,7 +2487,18 @@
          Aktif gün = o gün en az bir görevi tamamlanmış gün.
          Bugün henüz aktif değilse seri bozulmaz, dünden geriye sayılır. */
       function isActiveStudyDay(dateKey) {
+        if (state.earnedDays && state.earnedDays[dateKey]) return true;
         return (state.tasks || []).some(function (t) { return countsForStreak(t) && t.dateKey === dateKey; });
+      }
+
+      /* Tamamlanıp seriye sayılmış bir görev silinirse o gün kazanılmış kalır (seri düşmez).
+         earnedDays: { 'YYYY-MM-DD': silinen sayılmış görev adedi }, 120 günden eskiler temizlenir. */
+      function rememberEarnedTask(t) {
+        if (!countsForStreak(t)) return;
+        state.earnedDays = state.earnedDays || {};
+        state.earnedDays[t.dateKey] = (state.earnedDays[t.dateKey] || 0) + 1;
+        var oldest = getOffsetDateKey(-120);
+        Object.keys(state.earnedDays).forEach(function (k) { if (k < oldest) delete state.earnedDays[k]; });
       }
 
       /* Seri yalnızca o günün görevi o gün tamamlanınca artar: başka bir günün görevini
@@ -2513,6 +2524,19 @@
           return true;
         }
         return false;
+      }
+
+      /* Ana sayfadaki "Bugün çalışma" kutusu: 60 dk üstünde saat de gösterilir, birimler küçük yazılır */
+      function setTodayMinutesStat(mins) {
+        var el = document.getElementById('stat-today-mins');
+        if (!el) return;
+        var m = Math.max(0, Math.round(Number(mins) || 0));
+        var u = function (t) { return '<span style="font-size:12px;font-weight:800;color:var(--text-secondary);">' + t + '</span>'; };
+        el.style.whiteSpace = 'nowrap';
+        el.setAttribute('aria-label', formatMinutesLong(m));
+        if (m < 60) { el.innerHTML = m + ' ' + u('dk'); return; }
+        var h = Math.floor(m / 60), r = m % 60;
+        el.innerHTML = h + u(' sa') + (r ? ' ' + r + u(' dk') : '');
       }
 
       function formatMinutesLong(mins) {
@@ -2581,6 +2605,9 @@
           if (countsForStreak(t) && t.dateKey <= todayKey && t.dateKey >= oldestKey) {
             counts[t.dateKey] = (counts[t.dateKey] || 0) + 1;
           }
+        });
+        Object.keys(state.earnedDays || {}).forEach(function (k) {
+          if (k <= todayKey && k >= oldestKey) counts[k] = (counts[k] || 0) + (Number(state.earnedDays[k]) || 0);
         });
         Object.keys(activitySent).forEach(function (k) { if (!(k in counts)) counts[k] = 0; });
         var rows = Object.keys(counts).filter(function (k) { return activitySent[k] !== counts[k]; }).map(function (k) {
@@ -2987,6 +3014,7 @@
         SYNC_LIST_KEYS.forEach(function (k) { n[k] = Array.isArray(d[k]) ? d[k] : []; });
         SYNC_SCALAR_KEYS.forEach(function (k) { n[k] = d[k] || ''; });
         n.studyLog = d.studyLog || {};
+        n.earnedDays = (d.earnedDays && typeof d.earnedDays === 'object') ? d.earnedDays : {};
         n.timerSync = (d.timerSync && typeof d.timerSync === 'object') ? d.timerSync : {};
         return n;
       }
@@ -3004,6 +3032,7 @@
         SYNC_LIST_KEYS.forEach(function (k) { d[k] = Array.isArray(state[k]) ? state[k] : []; });
         SYNC_SCALAR_KEYS.forEach(function (k) { d[k] = state[k] || ''; });
         d.studyLog = state.studyLog || {};
+        d.earnedDays = state.earnedDays || {};
         d.timerSync = state.timerSync || {};
         return d;
       }
@@ -3054,6 +3083,10 @@
         [local.studyLog || {}, cloud.studyLog || {}].forEach(function (log) {
           Object.keys(log).forEach(function (day) { m.studyLog[day] = Math.max(m.studyLog[day] || 0, Number(log[day]) || 0); });
         });
+        m.earnedDays = {};
+        [local.earnedDays || {}, cloud.earnedDays || {}].forEach(function (ed) {
+          Object.keys(ed).forEach(function (day) { m.earnedDays[day] = Math.max(m.earnedDays[day] || 0, Number(ed[day]) || 0); });
+        });
         /* Sayaçlar: her sayaç için en son değiştirilen durum geçerli */
         m.timerSync = {};
         ['zen', 'room'].forEach(function (k) {
@@ -3070,6 +3103,7 @@
         if (d.homeNote !== undefined) state.homeNote = d.homeNote || '';
         renderHomeNote();
         state.studyLog = d.studyLog || {};
+        state.earnedDays = d.earnedDays || {};
         state.timerSync = d.timerSync || {};
         applyTimerSync(state.timerSync);
         ensureDayRollover();
@@ -3097,6 +3131,7 @@
             SYNC_LIST_KEYS.forEach(function (k) { state[k] = []; });
             state.profilePhoto = '';
             state.studyLog = {};
+            state.earnedDays = {};
             state.todayMinutes = 0;
             meta = {};
           }
@@ -3711,7 +3746,7 @@
         var todayKey = getOffsetDateKey(0);
         var todayTasks = state.tasks.filter(function (t) { return t.dateKey === todayKey; });
         var todayDone = todayTasks.filter(function (t) { return t.done; }).length;
-        document.getElementById('stat-today-mins').textContent = (state.todayMinutes || 0) + ' dk';
+        setTodayMinutesStat(state.todayMinutes || 0);
         document.getElementById('stat-today-tasks').textContent = todayDone + ' / ' + todayTasks.length;
 
         document.getElementById('plan-heading-title').textContent = formatTurkishDateFull(activeDateKey);
@@ -4705,7 +4740,7 @@
           saveState();
           syncProfileToCloud();
           var todayEl = document.getElementById('stat-today-mins');
-          if (todayEl) todayEl.textContent = state.todayMinutes + ' dk';
+          if (todayEl) setTodayMinutesStat(state.todayMinutes);
           if (isStopping) {
             showToast('+' + mins + ' dk Bugün çalışma sürene eklendi 🔥');
           }
@@ -5482,7 +5517,9 @@
           renderBugun();
         } else if (action === 'del-task') {
           var delTid = Number(target.getAttribute('data-id'));
+          (state.tasks || []).forEach(function (t) { if (t.id === delTid) rememberEarnedTask(t); });
           state.tasks = state.tasks.filter(function (t) { return t.id !== delTid; });
+          scheduleActivitySync();
           saveState();
           renderBugun();
           if (refreshPersonalStreak()) saveState();
