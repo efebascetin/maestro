@@ -138,6 +138,18 @@
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
+    /* Kar yığını (kış teması): kartın üst kenarına sabit */
+    .snow-cap {
+      position: absolute;
+      top: -5.6px;
+      height: 9px;
+      pointer-events: none;
+      z-index: 4;
+      filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
+    }
+    .snow-cap.in { top: -1px; }
+    .snow-cap svg { display: block; width: 100%; height: 100%; }
+
     .plan-hero-card {
       background: radial-gradient(circle at top right, var(--accent-soft), rgba(14, 14, 19, 0.97) 68%);
       border: 1.5px solid var(--accent-border);
@@ -545,8 +557,9 @@
       border-radius: 32px;
       padding: 6px;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
+      /* iki sekme | ortada Zen butonu | iki sekme */
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0;
       box-shadow:
         inset 0 1px 0.5px rgba(255, 255, 255, 0.5),
         inset 0 -1px 0.5px rgba(255, 255, 255, 0.14),
@@ -595,9 +608,35 @@
         0 4px 16px var(--accent-glow);
       backdrop-filter: blur(4px) saturate(170%);
       -webkit-backdrop-filter: blur(4px) saturate(170%);
-      transform: translateX(calc(var(--tab-i, 0) * (100% + 4px)));
-      transition: transform 0.5s cubic-bezier(0.34, 1.36, 0.5, 1);
+      /* konumu JS ile seçili sekmenin gerçek yerinden ölçülür (placeNavLens) */
+      transition: left 0.5s cubic-bezier(0.34, 1.36, 0.5, 1), width 0.4s ease;
     }
+
+    /* Alt panelin ortasındaki yuvarlak Zen Modu butonu */
+    .nav-zen-btn {
+      position: relative;
+      z-index: 2;
+      align-self: center;
+      justify-self: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      line-height: 1;
+      background:
+        radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 45%),
+        linear-gradient(160deg, var(--accent-bright), var(--accent-mid));
+      box-shadow:
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.5),
+        0 4px 14px rgba(0, 0, 0, 0.45),
+        0 0 16px var(--accent-glow);
+      transition: transform 0.15s ease;
+    }
+    .nav-zen-btn:active { transform: scale(0.94); }
+    .nav-zen-btn span { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
 
     .nav-tab-btn {
       position: relative;
@@ -614,6 +653,11 @@
       color: rgba(255, 255, 255, 0.62);
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
       transition: color 0.25s ease;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    @media (max-width: 420px) {
+      .nav-tab-btn { font-size: 9.5px; letter-spacing: -0.1px; padding: 8px 1px; }
     }
 
     .nav-tab-btn.active {
@@ -699,118 +743,88 @@
   </style>
 </head>
 <body>
-  <!-- Açılış animasyonu (oturum başına bir kez; dokununca atlanır) -->
+  <!-- Açılış videosu (oturum başına bir kez; dokununca atlanır) -->
   <style>
     #app-intro {
-      position: fixed; inset: 0; z-index: 200;
-      background: #5e0a0a; /* Android açılış ekranıyla aynı renk */
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px;
-      overflow: hidden;
+      position: fixed; inset: 0; z-index: 200; background: #000;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
-    #app-intro::before {
-      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.18; mix-blend-mode: overlay;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-    }
-    #app-intro .ai-bg {
-      position: absolute; inset: 0; pointer-events: none; opacity: 0;
-      background: radial-gradient(ellipse 90% 70% at 50% 35%, #8e1414 0%, #6a0c0c 45%, #3a0505 80%, #220202 100%);
-      transition: opacity 0.6s ease;
-    }
-    #app-intro .ai-bg.on { opacity: 1; }
-    #app-intro.fade { animation: aiFade 0.3s ease-in forwards; }
+    #app-intro video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    #app-intro.fade { animation: aiFade 0.35s ease-in forwards; }
     @keyframes aiFade { to { opacity: 0; } }
-    #app-intro .ai-mark {
-      width: min(26vw, 120px); height: auto; border-radius: 22%; position: relative;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08);
-      transform: translateY(var(--dy, 0px)) scale(1.35);
-      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    #app-intro .ai-mark.in { transform: translateY(0) scale(1); }
-    #app-intro .ai-wrap { position: relative; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.55)); }
-    #app-intro .ai-word {
-      display: flex; gap: 0.03em;
-      font-family: "Baskerville", "Big Caslon", "Times New Roman", "Noto Serif", Georgia, serif;
-      font-weight: 700; font-size: min(13vw, 84px); line-height: 1.1; letter-spacing: 0.01em;
-    }
-    #app-intro .ai-word.zoom { animation: aiZoom 0.6s cubic-bezier(0.25, 0.8, 0.25, 1) forwards; }
-    @keyframes aiZoom { from { transform: scale(1); } to { transform: scale(1.12); } }
-    #app-intro .ai-letter { position: relative; display: inline-block; color: transparent; }
-    #app-intro .ai-word, #app-intro .ai-letter, #app-intro .ai-slice { font-family: "Baskerville", "Big Caslon", "Times New Roman", "Noto Serif", Georgia, serif !important; font-weight: 700; }
-    #app-intro .ai-slice {
-      position: absolute; left: 0; top: 0;
-      background: linear-gradient(180deg, #4a4a4a 0%, #262626 30%, #121212 60%, #050505 100%);
-      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-      -webkit-text-stroke: 0.6px rgba(210, 210, 210, 0.45);
-      filter: brightness(2.4);
-    }
-    #app-intro .ai-slice.down { clip-path: inset(0 var(--r) 100% var(--l)); }
-    #app-intro .ai-slice.up { clip-path: inset(100% var(--r) 0 var(--l)); }
-    #app-intro .ai-slice.in.down { animation: aiDown 0.15s cubic-bezier(0.3, 0.7, 0.3, 1) forwards; }
-    #app-intro .ai-slice.in.up { animation: aiUp 0.15s cubic-bezier(0.3, 0.7, 0.3, 1) forwards; }
-    @keyframes aiDown {
-      0% { clip-path: inset(0 var(--r) 100% var(--l)); filter: brightness(2.4); }
-      70% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1.4); }
-      100% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1); }
-    }
-    @keyframes aiUp {
-      0% { clip-path: inset(100% var(--r) 0 var(--l)); filter: brightness(2.4); }
-      70% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1.4); }
-      100% { clip-path: inset(0 var(--r) 0 var(--l)); filter: brightness(1); }
-    }
   </style>
   <div id="app-intro" aria-hidden="true">
-    <div class="ai-bg"></div>
-    <img class="ai-mark" src="icon-512-v2.png" alt="" />
-    <div class="ai-wrap"><div class="ai-word"></div></div>
+    <video id="app-intro-video" src="intro.mp4" muted playsinline webkit-playsinline preload="auto"></video>
   </div>
   <script>
     (function () {
       var el = document.getElementById('app-intro');
       if (!el) return;
+      var vid = document.getElementById('app-intro-video');
       var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var seen = false;
       try { seen = sessionStorage.getItem('maestro_intro_seen') === '1'; } catch (e) {}
       if (reduce || seen) { el.remove(); return; }
       try { sessionStorage.setItem('maestro_intro_seen', '1'); } catch (e) {}
-      var word = el.querySelector('.ai-word');
-      var mark = el.querySelector('.ai-mark');
-      var SLICES = 3, letters = [], timers = [], finished = false;
-      'MAESTRO'.split('').forEach(function (ch) {
-        var L = document.createElement('span');
-        L.className = 'ai-letter'; L.textContent = ch;
-        var sl = [];
-        for (var i = 0; i < SLICES; i++) {
-          var s = document.createElement('span');
-          s.className = 'ai-slice ' + (i % 2 === 0 ? 'down' : 'up');
-          s.textContent = ch;
-          s.style.setProperty('--l', Math.max(0, (i / SLICES) * 100 - 0.5) + '%');
-          s.style.setProperty('--r', Math.max(0, 100 - ((i + 1) / SLICES) * 100 - 0.5) + '%');
-          L.appendChild(s); sl.push(s);
-        }
-        word.appendChild(L); letters.push(sl);
-      });
-      function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+      var finished = false;
       function finish() {
         if (finished) return; finished = true;
-        timers.forEach(clearTimeout);
         el.classList.add('fade');
-        setTimeout(function () { if (el.parentNode) el.remove(); }, 320);
+        setTimeout(function () { try { vid.pause(); } catch (e) {} if (el.parentNode) el.remove(); }, 380);
       }
       el.addEventListener('pointerdown', finish);
-      /* logo, Android açılış ekranındaki gibi ortada başlar, sonra yerine kayar */
-      var mr = mark.getBoundingClientRect();
-      mark.style.setProperty('--dy', ((window.innerHeight / 2) - (mr.top + mr.height / 2)) + 'px');
-      var bg = el.querySelector('.ai-bg');
-      later(function () { mark.classList.add('in'); bg.classList.add('on'); }, 80);
-      var t = 300;
-      letters.forEach(function (sl, li) {
-        sl.forEach(function (s, si) { later(function () { s.classList.add('in'); }, t + li * 70 + si * 35); });
-      });
-      var done = t + (letters.length - 1) * 70 + SLICES * 35 + 120;
-      later(function () { word.classList.add('zoom'); }, done);
-      later(finish, done + 450);
-      /* güvenlik: ne olursa olsun 4 sn sonra kaldır */
-      setTimeout(finish, 4000);
+      vid.addEventListener('ended', finish);
+      vid.addEventListener('error', finish);
+      /* Özgün açılış sesi: dosya yok, tarayıcının ses motoruyla üretilir.
+         Alçak tonlu yükselen bir gövde + hafif rüzgâr, harfler tamamlanınca yumuşak bir vuruş ve çan akoru. */
+      function playIntroSound() {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+          var actx = new AC();
+          if (actx.state === 'suspended' && actx.resume) actx.resume().catch(function () {});
+          var t0 = actx.currentTime + 0.02;
+          var master = actx.createGain(); master.gain.value = 0.85; master.connect(actx.destination);
+          var lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 6;
+          lp.frequency.setValueAtTime(180, t0); lp.frequency.exponentialRampToValueAtTime(1400, t0 + 1.25);
+          var swell = actx.createGain();
+          swell.gain.setValueAtTime(0.0001, t0); swell.gain.exponentialRampToValueAtTime(0.32, t0 + 1.2); swell.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.85);
+          lp.connect(swell); swell.connect(master);
+          [55, 82.4, 110].forEach(function (f, i) {
+            var o = actx.createOscillator(); o.type = i === 0 ? 'sine' : 'sawtooth';
+            o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * 1.5, t0 + 1.25);
+            var g = actx.createGain(); g.gain.value = i === 0 ? 0.9 : 0.16; o.connect(g); g.connect(lp);
+            o.start(t0); o.stop(t0 + 1.95);
+          });
+          var len = Math.floor(actx.sampleRate * 1.9), nb = actx.createBuffer(1, len, actx.sampleRate), nd = nb.getChannelData(0);
+          for (var k = 0; k < len; k++) nd[k] = Math.random() * 2 - 1;
+          var ns = actx.createBufferSource(); ns.buffer = nb;
+          var bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+          bp.frequency.setValueAtTime(400, t0); bp.frequency.exponentialRampToValueAtTime(3000, t0 + 1.25);
+          var ng = actx.createGain(); ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(0.07, t0 + 1.15); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.75);
+          ns.connect(bp); bp.connect(ng); ng.connect(master); ns.start(t0); ns.stop(t0 + 1.9);
+          var tb = t0 + 1.25;
+          [659.25, 987.77, 1318.5, 1975.5].forEach(function (f, i) {
+            var o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+            var g = actx.createGain();
+            g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(0.15 / (i + 1), tb + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, tb + 1.3);
+            o.connect(g); g.connect(master); o.start(tb); o.stop(tb + 1.4);
+          });
+          var kick = actx.createOscillator(); kick.type = 'sine';
+          kick.frequency.setValueAtTime(110, tb); kick.frequency.exponentialRampToValueAtTime(42, tb + 0.35);
+          var kg = actx.createGain(); kg.gain.setValueAtTime(0.0001, tb); kg.gain.exponentialRampToValueAtTime(0.65, tb + 0.01); kg.gain.exponentialRampToValueAtTime(0.0001, tb + 0.6);
+          kick.connect(kg); kg.connect(master); kick.start(tb); kick.stop(tb + 0.7);
+          setTimeout(function () { try { actx.close(); } catch (e) {} }, 3200);
+        } catch (e) {}
+      }
+      /* Video sessizdir; ses video oynamaya başladığı anda üretilir.
+         Tarayıcı ekrana dokunulmadan sese izin vermezse video yine sessiz oynar. */
+      var soundStarted = false;
+      vid.addEventListener('playing', function () { if (!soundStarted) { soundStarted = true; playIntroSound(); } });
+      vid.muted = true;
+      var p = vid.play();
+      if (p && p.catch) p.catch(finish);
+      /* güvenlik: video yüklenemezse ya da takılırsa 5 sn sonra kaldır */
+      setTimeout(finish, 5000);
     })();
   </script>
   <div class="app-shell">
@@ -1345,6 +1359,7 @@
         </svg>
         <span>Analiz</span>
       </button>
+      <button type="button" data-action="open-zen" class="nav-zen-btn" aria-label="Zen Modu"><span aria-hidden="true">🍀</span></button>
       <button type="button" data-action="switch-tab" data-tab="havuz" class="nav-tab-btn">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="4" rx="1.5" />
@@ -1495,12 +1510,16 @@
         </button>
 
         <div id="onb-email-box" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
-          <input id="onb-email-input" type="email" class="input-dark" placeholder="E-posta adresin" />
-          <input id="onb-password-input" type="password" class="input-dark" placeholder="Şifre (en az 6 karakter)" />
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button type="button" data-action="onb-email-signin" class="btn-primary" style="font-size:12px;">Giriş Yap</button>
-            <button type="button" data-action="onb-email-signup" class="btn-secondary" style="font-size:12px;">Kayıt Ol</button>
+          <!-- Önce ne yapmak istediğini seçer: giriş mi kayıt mı -->
+          <div id="onb-email-mode" role="tablist" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);">
+            <button type="button" role="tab" data-action="onb-email-mode" data-mode="signin" class="onb-mode-btn" style="font-size:12px;font-weight:700;padding:9px 6px;border-radius:10px;">Giriş Yap</button>
+            <button type="button" role="tab" data-action="onb-email-mode" data-mode="signup" class="onb-mode-btn" style="font-size:12px;font-weight:700;padding:9px 6px;border-radius:10px;">Kayıt Ol</button>
           </div>
+          <p id="onb-email-mode-hint" style="font-size:11px;color:#9ca3af;line-height:1.4;margin:2px 2px 0;"></p>
+          <input id="onb-email-input" type="email" class="input-dark" placeholder="E-posta adresin" autocomplete="email" />
+          <input id="onb-password-input" type="password" class="input-dark" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password" />
+          <input id="onb-password2-input" type="password" class="input-dark hidden" placeholder="Şifreni tekrar yaz" autocomplete="new-password" />
+          <button type="button" id="onb-email-submit" data-action="onb-email-submit" class="btn-primary" style="font-size:13px;">Giriş Yap</button>
         </div>
 
         </div>
@@ -2742,7 +2761,7 @@
           .subscribe();
       }
 
-      function setOnbAuthMsg(msg) {
+      function setOnbAuthMsg(msg, kind) {
         var el = document.getElementById('onb-auth-msg');
         if (!el) return;
         if (!msg) {
@@ -2750,8 +2769,42 @@
           el.textContent = '';
         } else {
           el.textContent = msg;
+          // kind: 'ok' (yeşil bilgi) ya da varsayılan (kırmızı hata)
+          if (kind === 'ok') {
+            el.style.color = '#bbf7d0'; el.style.background = 'rgba(34,197,94,0.14)'; el.style.borderColor = 'rgba(34,197,94,0.4)';
+          } else {
+            el.style.color = '#fda4af'; el.style.background = 'rgba(244,63,94,0.14)'; el.style.borderColor = 'rgba(244,63,94,0.35)';
+          }
           el.classList.remove('hidden');
         }
+      }
+      var onbEmailMode = 'signin';
+      function setOnbEmailMode(mode) {
+        onbEmailMode = mode === 'signup' ? 'signup' : 'signin';
+        document.querySelectorAll('.onb-mode-btn').forEach(function (b) {
+          var on = b.getAttribute('data-mode') === onbEmailMode;
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+          b.style.background = on ? 'var(--accent, #ef4444)' : 'transparent';
+          b.style.color = on ? '#fff' : '#9ca3af';
+        });
+        var signup = onbEmailMode === 'signup';
+        document.getElementById('onb-password2-input').classList.toggle('hidden', !signup);
+        document.getElementById('onb-password-input').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
+        document.getElementById('onb-email-submit').textContent = signup ? 'Hesap Oluştur' : 'Giriş Yap';
+        document.getElementById('onb-email-mode-hint').textContent = signup
+          ? 'Yeni hesap açacaksın. Kayıttan sonra e-postana gelen doğrulama bağlantısına tıklaman gerekecek.'
+          : 'Daha önce e-postayla kayıt olduysan e-posta adresin ve şifrenle giriş yap.';
+        setOnbAuthMsg('');
+      }
+      function trAuthError(m) {
+        m = String(m || '');
+        if (/invalid login credentials/i.test(m)) return 'E-posta ya da şifre hatalı. Hesabın yoksa önce "Kayıt Ol"u seç.';
+        if (/email not confirmed/i.test(m)) return 'E-postanı henüz doğrulamadın. Kayıt olurken gelen e-postadaki bağlantıya tıkla, sonra tekrar giriş yap.';
+        if (/already registered|already exists/i.test(m)) return 'Bu e-postayla zaten bir hesap var. "Giriş Yap"ı seçip şifrenle gir.';
+        if (/password.*(6|least)/i.test(m)) return 'Şifre en az 6 karakter olmalı.';
+        if (/rate limit|too many/i.test(m)) return 'Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.';
+        if (/invalid.*email|email.*invalid/i.test(m)) return 'Geçerli bir e-posta adresi gir.';
+        return m;
       }
 
       function showOnboarding(step) {
@@ -2832,6 +2885,8 @@
       var userDataBusy = false;
       var userDataLastPull = 0;
       var userDataAvailable = true;
+      var userDataPullQueued = false;
+      var userDataChannel = null;
 
       function syncHash(str) {
         var h = 5381;
@@ -2849,6 +2904,7 @@
         SYNC_LIST_KEYS.forEach(function (k) { n[k] = Array.isArray(d[k]) ? d[k] : []; });
         SYNC_SCALAR_KEYS.forEach(function (k) { n[k] = d[k] || ''; });
         n.studyLog = d.studyLog || {};
+        n.timerSync = (d.timerSync && typeof d.timerSync === 'object') ? d.timerSync : {};
         return n;
       }
       function loadSyncMeta() {
@@ -2865,6 +2921,7 @@
         SYNC_LIST_KEYS.forEach(function (k) { d[k] = Array.isArray(state[k]) ? state[k] : []; });
         SYNC_SCALAR_KEYS.forEach(function (k) { d[k] = state[k] || ''; });
         d.studyLog = state.studyLog || {};
+        d.timerSync = state.timerSync || {};
         return d;
       }
       function buildSyncBase(d) {
@@ -2914,6 +2971,13 @@
         [local.studyLog || {}, cloud.studyLog || {}].forEach(function (log) {
           Object.keys(log).forEach(function (day) { m.studyLog[day] = Math.max(m.studyLog[day] || 0, Number(log[day]) || 0); });
         });
+        /* Sayaçlar: her sayaç için en son değiştirilen durum geçerli */
+        m.timerSync = {};
+        ['zen', 'room'].forEach(function (k) {
+          var a = (local.timerSync || {})[k], b = (cloud.timerSync || {})[k];
+          var pick = !a ? b : (!b ? a : ((Number(b.at) || 0) > (Number(a.at) || 0) ? b : a));
+          if (pick) m.timerSync[k] = pick;
+        });
         return m;
       }
       function applySyncedData(d) {
@@ -2923,6 +2987,8 @@
         if (d.homeNote !== undefined) state.homeNote = d.homeNote || '';
         renderHomeNote();
         state.studyLog = d.studyLog || {};
+        state.timerSync = d.timerSync || {};
+        applyTimerSync(state.timerSync);
         ensureDayRollover();
         var todayKey = getOffsetDateKey(0);
         state.todayMinutes = Math.max(state.todayMinutes || 0, state.studyLog[todayKey] || 0);
@@ -2936,7 +3002,8 @@
       }
 
       async function pullUserData(force) {
-        if (!sb || !currentUser || !userDataAvailable || userDataBusy) return;
+        if (!sb || !currentUser || !userDataAvailable) return;
+        if (userDataBusy) { if (force) userDataPullQueued = true; return; }
         if (!force && Date.now() - userDataLastPull < 15000) return;
         userDataBusy = true;
         userDataLastPull = Date.now();
@@ -2979,8 +3046,39 @@
           userDataBusy = false;
           /* Veriler buluttan güncellendi: günlük görev sayılarını da tazele */
           scheduleActivitySync();
+          runQueuedUserDataPull();
         }
       }
+      function runQueuedUserDataPull() {
+        if (!userDataPullQueued || userDataBusy) return;
+        userDataPullQueued = false;
+        setTimeout(function () { pullUserData(true); }, 50);
+      }
+      /* Bulutta yeni sürüm var mı? Yalnızca zaman damgasını okur (hafif). */
+      async function checkUserDataVersion() {
+        if (!sb || !currentUser || !userDataAvailable || userDataBusy || document.hidden) return;
+        try {
+          var res = await sb.from('user_data').select('updated_at').eq('user_id', currentUser.id).maybeSingle();
+          if (res.error || !res.data) return;
+          var meta = loadSyncMeta();
+          if (meta.userId !== currentUser.id || meta.syncedAt !== res.data.updated_at) pullUserData(true);
+        } catch (e) {}
+      }
+      /* Anlık eşitleme: başka cihaz kaydedince haber alınır (gerekirse 6 sn'lik yedek kontrol) */
+      function subscribeToUserDataRealtime() {
+        if (!sb || !currentUser) return;
+        if (userDataChannel) { try { sb.removeChannel(userDataChannel); } catch (e) {} userDataChannel = null; }
+        userDataChannel = sb
+          .channel('user-data-' + currentUser.id)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'user_data', filter: 'user_id=eq.' + currentUser.id }, function (payload) {
+            var upd = payload && payload.new && payload.new.updated_at;
+            var meta = loadSyncMeta();
+            if (upd && meta.userId === currentUser.id && meta.syncedAt === upd) return; /* kendi kaydımız */
+            pullUserData(true);
+          })
+          .subscribe();
+      }
+      setInterval(checkUserDataVersion, 6000);
 
       async function pushUserData(isInsert) {
         if (!sb || !currentUser || !userDataAvailable || userDataBusy) return;
@@ -3006,19 +3104,20 @@
         } catch (e) {
         } finally {
           userDataBusy = false;
+          runQueuedUserDataPull();
         }
       }
 
-      function scheduleUserDataPush() {
+      function scheduleUserDataPush(delayMs) {
         if (typeof sb === 'undefined' || !sb || !currentUser || !userDataAvailable) return;
         if (userDataPushTimer) clearTimeout(userDataPushTimer);
         userDataPushTimer = setTimeout(function () {
           userDataPushTimer = null;
           var meta = loadSyncMeta();
           if (meta.userId === currentUser.id && meta.lastHash === syncHash(stableStr(pickSyncedData()))) return;
-          if (userDataBusy) { scheduleUserDataPush(); return; }
+          if (userDataBusy) { scheduleUserDataPush(400); return; }
           pushUserData(false);
-        }, 2500);
+        }, typeof delayMs === 'number' ? delayMs : 800);
       }
 
       /* Başka cihazda girilen odaya bu cihazda da dön */
@@ -3078,6 +3177,7 @@
         }
 
         await pullUserData(true);
+        subscribeToUserDataRealtime();
         await restoreRoomFromCloud();
         await refreshMyFriendCode();
         await loadFriendsFromCloud();
@@ -3085,6 +3185,7 @@
         if (state.roomId) {
           await loadRoomDataFromCloud(state.roomId);
           subscribeToRoomRealtime(state.roomId);
+          applyTimerSync(state.timerSync);
         }
       }
 
@@ -3659,6 +3760,102 @@
         }
       }
 
+      /* =========================================================
+         SAYAÇLARI CİHAZLAR ARASINDA EŞİTLEME
+         Zen ve oda sayacının durumu (çalışıyor mu, başlangıç anı, birikmiş süre)
+         state.timerSync içinde buluta gider; diğer cihaz aynı sayacı gösterir
+         ve durdurabilir. Süreyi yalnızca sayacı son başlatan/değiştiren cihaz yazar.
+         ========================================================= */
+      var DEVICE_ID = (function () {
+        try {
+          var d = localStorage.getItem('maestro_device_id');
+          if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('maestro_device_id', d); }
+          return d;
+        } catch (e) { return 'cihaz'; }
+      })();
+      var timerSyncApplied = { zen: 0, room: 0 };
+      function timerOwnedHere(kind) {
+        var t = state.timerSync && state.timerSync[kind];
+        return !t || !t.device || t.device === DEVICE_ID;
+      }
+      function publishTimer(kind) {
+        if (!state.timerSync || typeof state.timerSync !== 'object') state.timerSync = {};
+        var now = Date.now();
+        if (kind === 'zen') {
+          state.timerSync.zen = {
+            mode: zenModeKey, running: !!timerRunning,
+            base: timerRunning ? timerBaseElapsedSec : timerElapsedSec,
+            startedAt: timerRunning ? timerStartTimestamp : 0,
+            device: DEVICE_ID, at: now
+          };
+        } else {
+          state.timerSync.room = {
+            roomId: state.roomId || '', running: !!roomTimerRunning,
+            base: roomTimerRunning ? roomBaseSeconds : roomSeconds,
+            startedAt: roomTimerRunning ? roomStartTimestamp : 0,
+            device: DEVICE_ID, at: now
+          };
+        }
+        timerSyncApplied[kind] = now;
+        saveState();
+        scheduleUserDataPush(0);
+      }
+      function paintZenModePills() {
+        document.querySelectorAll('.zen-mode-pill').forEach(function (btn) {
+          var isMatch = btn.getAttribute('data-zen-mode') === zenModeKey;
+          btn.style.background = isMatch ? 'var(--accent-mid)' : 'rgba(255,255,255,0.06)';
+          btn.style.color = isMatch ? '#ffffff' : 'var(--text-secondary)';
+          btn.style.borderColor = isMatch ? 'var(--accent-border)' : 'rgba(255,255,255,0.1)';
+        });
+      }
+      function applyTimerSync(ts) {
+        if (!ts || typeof ts !== 'object') return;
+        var z = ts.zen;
+        if (z && (Number(z.at) || 0) > timerSyncApplied.zen) {
+          timerSyncApplied.zen = Number(z.at) || 0;
+          clearInterval(timerInterval);
+          zenModeKey = ZEN_MODES[z.mode] ? z.mode : 'pomo25';
+          var zcfg = ZEN_MODES[zenModeKey];
+          timerBaseElapsedSec = Math.max(0, Number(z.base) || 0);
+          paintZenModePills();
+          if (z.running && z.startedAt) {
+            timerRunning = true;
+            timerStartTimestamp = Number(z.startedAt);
+            timerInterval = setInterval(syncZenClockFromWallTime, 500);
+            syncZenClockFromWallTime();
+          } else {
+            timerRunning = false;
+            timerStartTimestamp = 0;
+            timerElapsedSec = timerBaseElapsedSec;
+            timerRemainingSec = zcfg.isStopwatch ? zcfg.totalSec : Math.max(0, zcfg.totalSec - timerElapsedSec);
+            updateTimerUI();
+          }
+        }
+        var r = ts.room;
+        if (r && (Number(r.at) || 0) > timerSyncApplied.room && r.roomId && r.roomId === state.roomId) {
+          timerSyncApplied.room = Number(r.at) || 0;
+          clearInterval(roomInterval);
+          roomBaseSeconds = Math.max(0, Number(r.base) || 0);
+          if (r.running && r.startedAt) {
+            roomTimerRunning = true;
+            roomStartTimestamp = Number(r.startedAt);
+            roomSeconds = roomBaseSeconds + Math.max(0, Math.floor((Date.now() - roomStartTimestamp) / 1000));
+            roomLastCloudSyncTs = Date.now();
+            roomInterval = setInterval(syncRoomClockFromWallTime, 1000);
+          } else {
+            roomTimerRunning = false;
+            roomStartTimestamp = 0;
+            roomSeconds = roomBaseSeconds;
+          }
+          /* Geçmiş süre başka cihazda yazıldı; burada yeniden eklenmesin */
+          roomCommittedSec = roomSeconds;
+          var rtb = document.getElementById('btn-room-timer-toggle');
+          if (rtb) rtb.textContent = roomTimerRunning ? '⏸ Odada Aktif' : (roomSeconds > 0 ? '▶ Devam Et' : '▶ Başlat');
+          updateRoomClockDisplay();
+          renderRoomMembersCompact();
+        }
+      }
+
       var zenModeKey = 'pomo25';
       var timerRemainingSec = ZEN_MODES.pomo25.totalSec;
       var timerElapsedSec = 0;
@@ -3747,14 +3944,10 @@
         timerBaseElapsedSec = 0;
         timerStartTimestamp = 0;
 
-        document.querySelectorAll('.zen-mode-pill').forEach(function (btn) {
-          var isMatch = btn.getAttribute('data-zen-mode') === zenModeKey;
-          btn.style.background = isMatch ? 'var(--accent-mid)' : 'rgba(255,255,255,0.06)';
-          btn.style.color = isMatch ? '#ffffff' : 'var(--text-secondary)';
-          btn.style.borderColor = isMatch ? 'var(--accent-border)' : 'rgba(255,255,255,0.1)';
-        });
+        paintZenModePills();
 
         updateTimerUI();
+        publishTimer('zen');
       }
 
       function toggleTimer() {
@@ -3765,6 +3958,7 @@
           timerBaseElapsedSec = timerElapsedSec;
           timerStartTimestamp = 0;
           updateTimerUI();
+          publishTimer('zen');
           return;
         }
 
@@ -3774,6 +3968,7 @@
         playTimerStartSound();
         updateTimerUI();
         timerInterval = setInterval(syncZenClockFromWallTime, 500);
+        publishTimer('zen');
       }
 
       function resetTimer() {
@@ -3787,6 +3982,7 @@
         timerBaseElapsedSec = 0;
         timerStartTimestamp = 0;
         updateTimerUI();
+        publishTimer('zen');
       }
 
       function logTimerSession() {
@@ -4437,8 +4633,9 @@
         if (!roomTimerRunning || !roomStartTimestamp) return;
         roomSeconds = roomBaseSeconds + Math.max(0, Math.floor((Date.now() - roomStartTimestamp) / 1000));
         updateRoomClockDisplay();
-        commitRoomMinutesToToday(false);
         renderRoomMembersCompact();
+        if (!timerOwnedHere('room')) return; /* süreyi sayacı çalıştıran cihaz yazar */
+        commitRoomMinutesToToday(false);
         if (Date.now() - roomLastCloudSyncTs >= 15000) {
           roomLastCloudSyncTs = Date.now();
           syncRoomMemberTimerToCloud(true);
@@ -4675,19 +4872,28 @@
         document.getElementById('karne-result').classList.remove('hidden');
       }
 
+      /* Seçili sekme baloncuğu: sekmenin ekrandaki gerçek yerine ve genişliğine oturur */
+      function placeNavLens() {
+        var navEl = document.querySelector('.bottom-nav');
+        if (!navEl) return;
+        var lens = navEl.querySelector('.nav-lens');
+        var act = navEl.querySelector('.nav-tab-btn.active');
+        if (!lens || !act || !act.offsetWidth) return;
+        lens.style.left = act.offsetLeft + 'px';
+        lens.style.width = act.offsetWidth + 'px';
+      }
+      window.addEventListener('resize', placeNavLens);
+      setTimeout(placeNavLens, 0);
+
       function switchTab(tabName) {
         ['bugun', 'analiz', 'havuz', 'oda'].forEach(function (t) {
           var sec = document.getElementById('view-' + t);
           if (sec) sec.classList.toggle('hidden', t !== tabName);
         });
-        document.querySelectorAll('.nav-tab-btn').forEach(function (btn, idx) {
-          var isActive = btn.getAttribute('data-tab') === tabName;
-          btn.classList.toggle('active', isActive);
-          if (isActive) {
-            var navEl = document.querySelector('.bottom-nav');
-            if (navEl) navEl.style.setProperty('--tab-i', idx);
-          }
+        document.querySelectorAll('.nav-tab-btn').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
         });
+        placeNavLens();
         if (tabName === 'bugun') renderBugun();
         if (tabName === 'analiz') renderAnaliz();
         if (tabName === 'havuz') renderHavuz();
@@ -4726,67 +4932,78 @@
         for (var i = 0; i < count; i++) {
           flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 0.6 + Math.random() * 1.5, s: 0.15 + Math.random() * 0.4, d: Math.random() * Math.PI * 2, o: 0.3 + Math.random() * 0.5 });
         }
-        var nav = document.querySelector('.bottom-nav');
-        var capProfiles = new WeakMap();
-        var capRadius = new WeakMap();
-        function capProfile(el, w) {
-          var p = capProfiles.get(el);
-          var rw = Math.round(w);
-          if (p && p.w === rw) return p.pts;
-          var n = Math.max(6, Math.round(w / 9));
-          var pts = [];
-          var seed = (w * 13.7) % 1;
+        /* Kar yığınları artık kartların kendi içinde duran öğeler: kartla birlikte aynı anda
+           hareket ettikleri için düşük FPS'li telefonlarda da gecikmeden kartın üstünde kalırlar. */
+        var CAP_SEL = '.glass-card, .plan-hero-card';
+        var capDefs = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        capDefs.setAttribute('width', '0'); capDefs.setAttribute('height', '0');
+        capDefs.setAttribute('aria-hidden', 'true');
+        capDefs.style.position = 'absolute';
+        capDefs.innerHTML = '<defs><linearGradient id="snow-cap-grad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="rgb(248,251,255)" stop-opacity="0.97"/>' +
+          '<stop offset="1" stop-color="rgb(205,220,240)" stop-opacity="0.9"/></linearGradient></defs>';
+        document.body.appendChild(capDefs);
+        var capSeed = 0.37;
+        function capPath(n) {
+          var base = 6.7, d = 'M0 ' + base, pts = [];
           for (var k = 0; k <= n; k++) {
-            seed = (seed * 9301 + 0.49297) % 1;
+            capSeed = (capSeed * 9301 + 0.49297) % 1;
             var edge = Math.min(k, n - k) / n;
-            pts.push(Math.min(1, edge * 5) * (2.2 + seed * 3.4));
+            pts.push(Math.min(1, edge * 5) * (2.2 + capSeed * 3.4));
           }
-          capProfiles.set(el, { w: rw, pts: pts });
-          return pts;
-        }
-        function drawCaps(ts) {
-          // Kartlar her karede yeniden bulunur; sekme değişince kar anında yeni kartlara oturur.
-          var capEls = document.querySelectorAll('.glass-card, .plan-hero-card');
-          var navTop = nav ? nav.getBoundingClientRect().top : H;
-          for (var j = 0; j < capEls.length; j++) {
-            var el = capEls[j];
-            var r = el.getBoundingClientRect();
-            if (r.width < 40 || r.height < 1 || r.top < 0 || r.top > navTop - 4) continue;
-            if (el.closest('.modal-backdrop') || el.closest('.fullscreen-sheet')) continue;
-            var rad = capRadius.get(el);
-            if (rad === undefined) { rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12; capRadius.set(el, rad); }
-            var x0 = r.left + rad * 0.55, x1 = r.right - rad * 0.55, w = x1 - x0, y = r.top + 1.2;
-            var pts = capProfile(el, w);
-            var step = w / (pts.length - 1);
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(x0, y);
-            for (var q = 0; q < pts.length - 1; q++) {
-              var xa = x0 + q * step, xb = x0 + (q + 1) * step;
-              ctx.quadraticCurveTo(xa, y - pts[q], (xa + xb) / 2, y - (pts[q] + pts[q + 1]) / 2);
-            }
-            ctx.lineTo(x1, y);
-            ctx.quadraticCurveTo((x0 + x1) / 2, y + 2.2, x0, y);
-            ctx.closePath();
-            var g = ctx.createLinearGradient(0, y - 6, 0, y + 2);
-            g.addColorStop(0, 'rgba(248,251,255,0.97)');
-            g.addColorStop(1, 'rgba(205,220,240,0.9)');
-            ctx.fillStyle = g;
-            ctx.shadowColor = 'rgba(255,255,255,0.35)';
-            ctx.shadowBlur = 4;
-            ctx.fill();
-            ctx.restore();
+          var step = 100 / n;
+          for (var q = 0; q < n; q++) {
+            var xa = q * step, xb = (q + 1) * step;
+            d += ' Q' + xa.toFixed(2) + ' ' + (base - pts[q]).toFixed(2) + ' ' + ((xa + xb) / 2).toFixed(2) + ' ' + (base - (pts[q] + pts[q + 1]) / 2).toFixed(2);
           }
+          d += ' L100 ' + base + ' Q50 ' + (base + 2.2) + ' 0 ' + base + ' Z';
+          return d;
         }
+        function addCap(el) {
+          if (el.closest('.modal-backdrop') || el.closest('.fullscreen-sheet')) return;
+          var first = el.firstElementChild;
+          if (first && first.classList.contains('snow-cap')) return;
+          var old = el.querySelector(':scope > .snow-cap');
+          if (old) { el.insertBefore(old, el.firstChild); return; }
+          var cs = getComputedStyle(el);
+          if (cs.position === 'static') el.style.position = 'relative';
+          var clipped = cs.overflow !== 'visible' || cs.overflowY !== 'visible';
+          var rad = parseFloat(cs.borderTopLeftRadius) || 12;
+          var w = el.offsetWidth || 320;
+          var cap = document.createElement('span');
+          cap.className = 'snow-cap' + (clipped ? ' in' : '');
+          cap.setAttribute('aria-hidden', 'true');
+          cap.style.left = (rad * 0.55) + 'px';
+          cap.style.right = (rad * 0.55) + 'px';
+          cap.innerHTML = '<svg viewBox="0 0 100 9" preserveAspectRatio="none"><path fill="url(#snow-cap-grad)" d="' + capPath(Math.max(6, Math.round(w / 9))) + '"/></svg>';
+          el.insertBefore(cap, el.firstChild);
+        }
+        function scanCaps(root) {
+          if (!root || root.nodeType !== 1) return;
+          if (root.matches && root.matches(CAP_SEL)) addCap(root);
+          var list = root.querySelectorAll ? root.querySelectorAll(CAP_SEL) : [];
+          for (var i = 0; i < list.length; i++) addCap(list[i]);
+        }
+        scanCaps(document.body);
+        var capObserver = new MutationObserver(function (muts) {
+          for (var m = 0; m < muts.length; m++) {
+            var tgt = muts[m].target;
+            if (tgt && tgt.matches && tgt.matches(CAP_SEL)) addCap(tgt); /* kartın içi yeniden çizildiyse */
+            var added = muts[m].addedNodes;
+            for (var a = 0; a < added.length; a++) scanCaps(added[a]);
+          }
+        });
+        capObserver.observe(document.body, { childList: true, subtree: true });
         function frame(ts) {
           if (new Date() >= SNOW_END) {
             canvas.remove();
+            capObserver.disconnect();
+            document.querySelectorAll('.snow-cap').forEach(function (c) { c.remove(); });
             document.body.classList.remove('snow-on');
             return;
           }
           if (canvas.clientWidth !== W || canvas.clientHeight !== H) resize();
           ctx.clearRect(0, 0, W, H);
-          drawCaps(ts || 0);
           for (var f = 0; f < flakes.length; f++) {
             var fl = flakes[f];
             fl.y += fl.s; fl.d += 0.01; fl.x += Math.sin(fl.d) * 0.25;
@@ -4911,40 +5128,60 @@
             }
           })();
         } else if (action === 'onb-toggle-email') {
-          document.getElementById('onb-email-box').classList.toggle('hidden');
+          var emailBox = document.getElementById('onb-email-box');
+          emailBox.classList.toggle('hidden');
+          if (!emailBox.classList.contains('hidden')) setOnbEmailMode(onbEmailMode);
           setOnbAuthMsg('');
-        } else if (action === 'onb-email-signin') {
+        } else if (action === 'onb-email-mode') {
+          setOnbEmailMode(target.getAttribute('data-mode'));
+        } else if (action === 'onb-email-submit') {
           if (!sb) return;
-          var sEmail = document.getElementById('onb-email-input').value.trim();
-          var sPass = document.getElementById('onb-password-input').value;
-          if (!sEmail || !sPass) { setOnbAuthMsg('Lütfen e-posta ve şifreni gir.'); return; }
-          setOnbAuthMsg('');
-          sb.auth.signInWithPassword({ email: sEmail, password: sPass }).then(async function (res) {
-            if (res.error) { setOnbAuthMsg('Giriş hatası: ' + res.error.message); return; }
-            await handleAuthenticatedUser(res.data.user);
-            showToast('Hoş geldin! ✓');
-          });
-        } else if (action === 'onb-email-signup') {
-          if (!sb) return;
-          var rEmail = document.getElementById('onb-email-input').value.trim();
-          var rPass = document.getElementById('onb-password-input').value;
-          if (!rEmail || rPass.length < 6) { setOnbAuthMsg('Geçerli bir e-posta ve en az 6 karakterli şifre gir.'); return; }
-          setOnbAuthMsg('');
-          sb.auth.signUp({
-            email: rEmail,
-            password: rPass,
-            options: { emailRedirectTo: window.location.origin + window.location.pathname }
-          }).then(async function (res) {
-            if (res.error) { setOnbAuthMsg('Kayıt hatası: ' + res.error.message); return; }
-            if (res.data && res.data.session && res.data.user) {
-              currentUser = res.data.user;
-              updateAuthUI();
-              showOnboarding('profile');
-              showToast('Hesap oluşturuldu ✓');
-            } else {
-              setOnbAuthMsg('Kayıt alındı! E-posta kutundaki doğrulama linkine tıkladıktan sonra giriş yapabilirsin.');
-            }
-          });
+          var eEmail = document.getElementById('onb-email-input').value.trim();
+          var ePass = document.getElementById('onb-password-input').value;
+          var submitBtn = document.getElementById('onb-email-submit');
+          if (onbEmailMode === 'signin') {
+            if (!eEmail || !ePass) { setOnbAuthMsg('Lütfen e-posta ve şifreni gir.'); return; }
+            setOnbAuthMsg(''); submitBtn.disabled = true;
+            sb.auth.signInWithPassword({ email: eEmail, password: ePass }).then(async function (res) {
+              submitBtn.disabled = false;
+              if (res.error) { setOnbAuthMsg(trAuthError(res.error.message)); return; }
+              await handleAuthenticatedUser(res.data.user);
+              showToast('Hoş geldin! ✓');
+            });
+          } else {
+            var ePass2 = document.getElementById('onb-password2-input').value;
+            if (!eEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(eEmail)) { setOnbAuthMsg('Geçerli bir e-posta adresi gir.'); return; }
+            if (ePass.length < 6) { setOnbAuthMsg('Şifre en az 6 karakter olmalı.'); return; }
+            if (ePass !== ePass2) { setOnbAuthMsg('İki şifre birbiriyle aynı değil.'); return; }
+            setOnbAuthMsg(''); submitBtn.disabled = true;
+            sb.auth.signUp({
+              email: eEmail,
+              password: ePass,
+              options: { emailRedirectTo: window.location.origin + window.location.pathname }
+            }).then(async function (res) {
+              submitBtn.disabled = false;
+              if (res.error) { setOnbAuthMsg(trAuthError(res.error.message)); return; }
+              var u = res.data && res.data.user;
+              // Supabase, zaten kayıtlı bir e-postada hata vermez; kimliği boş bir kullanıcı döndürür.
+              if (u && Array.isArray(u.identities) && u.identities.length === 0) {
+                setOnbAuthMsg('Bu e-postayla zaten bir hesap var. "Giriş Yap"ı seçip şifrenle gir.');
+                setOnbEmailMode('signin');
+                setOnbAuthMsg('Bu e-postayla zaten bir hesap var. Şifrenle giriş yapabilirsin.');
+                return;
+              }
+              if (res.data && res.data.session && u) {
+                currentUser = u;
+                updateAuthUI();
+                showOnboarding('profile');
+                showToast('Hesap oluşturuldu ✓');
+              } else {
+                document.getElementById('onb-password-input').value = '';
+                document.getElementById('onb-password2-input').value = '';
+                setOnbEmailMode('signin');
+                setOnbAuthMsg('📧 Hesabın oluşturuldu! ' + eEmail + ' adresine bir doğrulama e-postası gönderdik. E-postadaki bağlantıya tıklayarak hesabını onayla; sonra buradan "Giriş Yap" ile girebilirsin. E-postayı göremiyorsan Spam/Gereksiz klasörüne de bak.', 'ok');
+              }
+            });
+          }
         } else if (action === 'onb-pick-target') {
           document.getElementById('onb-target-input').value = target.getAttribute('data-target-val') || '';
         } else if (action === 'onb-complete') {
@@ -4980,6 +5217,7 @@
             renderHeader();
             if (roomChannel) { sb.removeChannel(roomChannel); roomChannel = null; }
             if (nudgeChannel) { sb.removeChannel(nudgeChannel); nudgeChannel = null; }
+            if (userDataChannel) { sb.removeChannel(userDataChannel); userDataChannel = null; }
             updateAuthUI();
             document.getElementById('modal-profile').classList.add('hidden');
             showOnboarding('auth');
@@ -5566,6 +5804,7 @@
             syncRoomMemberTimerToCloud(false);
             renderRoomMembersCompact();
             rtBtn.textContent = '▶ Devam Et';
+            publishTimer('room');
           } else {
             roomTimerRunning = true;
             roomBaseSeconds = roomSeconds;
@@ -5576,6 +5815,8 @@
             syncRoomMemberTimerToCloud(true);
             renderRoomMembersCompact();
             roomInterval = setInterval(syncRoomClockFromWallTime, 1000);
+            roomCommittedSec = Math.min(roomCommittedSec, roomSeconds);
+            publishTimer('room');
           }
         } else if (action === 'oda-share-mode') {
           var mode = target.getAttribute('data-mode');
@@ -6175,10 +6416,38 @@
         var cfg = ZEN_MODES[zenModeKey] || ZEN_MODES.pomo25;
         return timerRunning && cfg.isStopwatch;
       }
+      /* Uygulamanın en son açık olduğu an: uygulama arka plandan silinse/kapatılsa da
+         yeniden açılınca sayacın ne kadar sahipsiz kaldığı buradan anlaşılır. */
+      var LAST_ACTIVE_KEY = 'maestro_last_active';
+      function markAppActive() {
+        try { localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())); } catch (e) {}
+      }
+      setInterval(function () { if (!document.hidden && !awayPending) markAppActive(); }, 10000);
+      window.addEventListener('pagehide', function () { if (!awayPending) markAppActive(); });
+      /* Açılışta: kapatılmadan önce çalışan sayaç geri yüklendi; uzun süre kapalı kaldıysa sor */
+      function checkTimersAfterRelaunch() {
+        var last = 0;
+        try { last = Number(localStorage.getItem(LAST_ACTIVE_KEY)) || 0; } catch (e) {}
+        var ts = state.timerSync || {};
+        var zen = zenIsCountUpRunning() && timerOwnedHere('zen') && ts.zen && ts.zen.startedAt;
+        var room = roomTimerRunning && timerOwnedHere('room') && ts.room && ts.room.startedAt;
+        if (!last || (!zen && !room)) { markAppActive(); return; }
+        var zenAt = zen ? Math.max(0, (Number(ts.zen.base) || 0) + Math.floor((last - ts.zen.startedAt) / 1000)) : 0;
+        var roomAt = room ? Math.max(0, (Number(ts.room.base) || 0) + Math.floor((last - ts.room.startedAt) / 1000)) : 0;
+        /* Uygulama kapanmadan önce yazılmış oda süresi tekrar eklenmesin, arada kalan kaybolmasın */
+        if (room) roomCommittedSec = Math.min(roomSeconds, Math.floor(roomAt / 60) * 60);
+        if (Date.now() - last < AWAY_ASK_MS) { markAppActive(); return; }
+        if (zen) clearInterval(timerInterval);
+        if (room) clearInterval(roomInterval);
+        awayInfo = { hiddenAt: last, zen: !!zen, room: !!room, zenElapsed: zenAt, roomSec: roomAt };
+        onAppVisible();
+      }
+
       function onAppHidden() {
+        markAppActive();
         if (awayPending) return;
-        var zen = zenIsCountUpRunning();
-        var room = roomTimerRunning;
+        var zen = zenIsCountUpRunning() && timerOwnedHere('zen');
+        var room = roomTimerRunning && timerOwnedHere('room');
         if (!zen && !room) { awayInfo = null; return; }
         if (zen) syncZenClockFromWallTime();
         if (room) syncRoomClockFromWallTime();
@@ -6233,6 +6502,7 @@
           timerBaseElapsedSec = info.zenElapsed;
           timerStartTimestamp = 0;
           updateTimerUI();
+          publishTimer('zen');
         }
         if (info.room && roomTimerRunning) {
           clearInterval(roomInterval);
@@ -6246,6 +6516,7 @@
           if (rtb) rtb.textContent = '▶ Devam Et';
           updateRoomClockDisplay();
           renderRoomMembersCompact();
+          publishTimer('room');
         }
         showToast('Uzakta geçen süre eklenmedi, sayaç duraklatıldı.');
       }
@@ -6279,6 +6550,9 @@
       renderHeader();
       renderBugun();
       updateTimerUI();
+      /* Sayfa yenilense ya da uygulama kapatılıp açılsa da çalışan sayaçlar kaldığı yerden devam etsin */
+      applyTimerSync(state.timerSync);
+      checkTimersAfterRelaunch();
       bindDrawingCanvasEvents();
       /* İlk kez açan kişi ana sayfayı (örnek verileri) görmeden doğrudan giriş ekranıyla karşılaşsın */
       if (!state.onboardingDone) showOnboarding('auth');
