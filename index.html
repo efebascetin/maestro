@@ -1522,6 +1522,7 @@
           <button type="button" id="btn-signout-auth" data-action="auth-signout" class="hidden" style="font-size:11px;font-weight:800;color:var(--text-muted);padding:4px 6px;">Çıkış</button>
         </div>
       </div>
+      <button type="button" id="btn-delete-account" data-action="delete-account" class="hidden" style="align-self:flex-end;font-size:11px;font-weight:800;color:#f87171;padding:2px 4px;margin-top:-4px;">🗑 Hesabımı Sil</button>
 
       <button type="button" data-action="save-profile" class="btn-primary" style="width:100%;">
         Kaydet ✓
@@ -2602,10 +2603,14 @@
           var label = currentUser.is_anonymous ? 'Misafir Bulut Oturumu' : (currentUser.email || 'Bağlı Hesap');
           if (statusEl) statusEl.textContent = '✓ ' + label;
           if (signOutBtn) signOutBtn.classList.remove('hidden');
+          var delBtnA = document.getElementById('btn-delete-account');
+          if (delBtnA) delBtnA.classList.toggle('hidden', !!currentUser.is_anonymous);
           if (cloudBadge) cloudBadge.textContent = state.roomId ? 'Canlı Bağlı' : 'Bulut Hazır';
         } else {
           if (statusEl) statusEl.textContent = 'Çevrimdışı / Giriş Yapılmadı';
           if (signOutBtn) signOutBtn.classList.add('hidden');
+          var delBtnB = document.getElementById('btn-delete-account');
+          if (delBtnB) delBtnB.classList.add('hidden');
           if (cloudBadge) cloudBadge.textContent = 'Giriş Gerekli';
         }
       }
@@ -5268,6 +5273,38 @@
           renderBugun();
           hideOnboarding();
           showToast('Hoş geldin ' + oName + '! 🎯');
+        } else if (action === 'delete-account') {
+          if (!sb || !currentUser) return;
+          var okDel = await appConfirm('Hesabın kalıcı olarak silinsin mi? Profilin, arkadaşların, serilerin, görevlerin, denemelerin, soru havuzun ve odalara yüklediğin sorular ile çözümler silinir. Bu işlem geri alınamaz.', 'Hesabı Sil');
+          if (!okDel) return;
+          var okDel2 = await appConfirm('Son kez soruyoruz: hesabın ve tüm verilerin kalıcı olarak silinecek. Emin misin?', 'Evet, kalıcı olarak sil');
+          if (!okDel2) return;
+          target.disabled = true;
+          showToast('Hesabın siliniyor…');
+          try {
+            /* Önce kendi yüklediğin resimleri depodan temizle */
+            var myId = currentUser.id, paths = [];
+            var marker = '/object/public/room-solutions/';
+            function addPath(u) { if (u && u.indexOf(marker) > -1) paths.push(decodeURIComponent(u.split(marker)[1].split('?')[0])); }
+            try {
+              var rs = await sb.from('room_solutions').select('image_url').eq('user_id', myId);
+              (rs.data || []).forEach(function (x) { addPath(x.image_url); });
+              var rqs = await sb.from('room_questions').select('image_url').eq('author_id', myId);
+              (rqs.data || []).forEach(function (x) { addPath(x.image_url); });
+              var rso = await sb.from('room_questions').select('solution_url').eq('solution_by_id', myId);
+              (rso.data || []).forEach(function (x) { addPath(x.solution_url); });
+              if (paths.length) await sb.storage.from('room-solutions').remove(paths);
+            } catch (eFiles) {}
+            var delRes = await sb.rpc('delete_my_account');
+            if (delRes.error) throw delRes.error;
+            try { await sb.auth.signOut({ scope: 'local' }); } catch (eOut) {}
+            [STORAGE_KEY, ACTIVITY_SENT_KEY, LAST_ACTIVE_KEY, SYNC_META_KEY].forEach(function (k) { try { localStorage.removeItem(k); } catch (eK) {} });
+            try { sessionStorage.setItem('maestro_account_deleted', '1'); } catch (eS) {}
+            location.reload();
+          } catch (eDel) {
+            target.disabled = false;
+            showToast('Hesap silinemedi, internet bağlantını kontrol edip tekrar dene.');
+          }
         } else if (action === 'auth-signout') {
           if (!sb) return;
           sb.auth.signOut().then(function () {
@@ -6490,6 +6527,12 @@
       /* Uygulamanın en son açık olduğu an: uygulama arka plandan silinse/kapatılsa da
          yeniden açılınca sayacın ne kadar sahipsiz kaldığı buradan anlaşılır. */
       var LAST_ACTIVE_KEY = 'maestro_last_active';
+      try {
+        if (sessionStorage.getItem('maestro_account_deleted') === '1') {
+          sessionStorage.removeItem('maestro_account_deleted');
+          setTimeout(function () { showToast('Hesabın ve tüm verilerin silindi.'); }, 1200);
+        }
+      } catch (eAD) {}
       function markAppActive() {
         try { localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())); } catch (e) {}
       }
