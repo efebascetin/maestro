@@ -2771,7 +2771,7 @@
                 user_id: m.user_id,
                 name: (m.profiles && m.profiles.display_name) ? m.profiles.display_name : 'Öğrenci',
                 is_timer_running: !!m.is_timer_running,
-                study_seconds: Number(m.study_seconds) || 0,
+                study_seconds: (m.last_seen_at && new Date(m.last_seen_at).getTime() >= todayStartMs()) ? (Number(m.study_seconds) || 0) : 0,
                 last_seen_at: m.last_seen_at || new Date().toISOString()
               };
             });
@@ -3967,6 +3967,9 @@
           }
           /* Geçmiş süre başka cihazda yazıldı; burada yeniden eklenmesin */
           roomCommittedSec = roomSeconds;
+          /* Sayaç dünden kaldıysa bugüne göre sıfırla */
+          roomDayKey = dateKeyOfMs(Number(r.at) || Date.now());
+          roomDayRollover();
           var rtb = document.getElementById('btn-room-timer-toggle');
           if (rtb) rtb.textContent = roomTimerRunning ? '⏸ Odada Aktif' : (roomSeconds > 0 ? '▶ Devam Et' : '▶ Başlat');
           updateRoomClockDisplay();
@@ -4666,6 +4669,38 @@
       var roomStartTimestamp = 0;
       var roomInterval = null;
 
+      /* Oda süreleri her gün 00:00'da sıfırlanır: odada herkesin "bugün" çalıştığı süre görünür */
+      function todayStartMs() { var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+      function dateKeyOfMs(ms) {
+        var d = new Date(ms);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+      var roomDayKey = getOffsetDateKey(0);
+      function roomDayRollover() {
+        var today = getOffsetDateKey(0);
+        if (roomDayKey === today) return false;
+        var owned = timerOwnedHere('room');
+        if (roomTimerRunning && owned) commitRoomMinutesToToday(false);
+        roomDayKey = today;
+        if (roomTimerRunning && roomStartTimestamp) {
+          roomBaseSeconds = 0;
+          roomStartTimestamp = Math.max(roomStartTimestamp, todayStartMs());
+          roomSeconds = Math.max(0, Math.floor((Date.now() - roomStartTimestamp) / 1000));
+        } else {
+          roomBaseSeconds = 0;
+          roomSeconds = 0;
+        }
+        roomCommittedSec = owned ? 0 : roomSeconds;
+        updateRoomClockDisplay();
+        var rtb = document.getElementById('btn-room-timer-toggle');
+        if (rtb && !roomTimerRunning) rtb.textContent = '▶ Başlat';
+        if (owned && state.roomId) {
+          syncRoomMemberTimerToCloud(roomTimerRunning);
+          publishTimer('room');
+        }
+        return true;
+      }
+
       function formatRoomDurationShort(sec) {
         var totalMin = Math.floor(Math.max(0, Number(sec) || 0) / 60);
         if (totalMin < 60) return totalMin + ' dk';
@@ -4694,7 +4729,7 @@
               var isMe = currentUser && m.user_id === currentUser.id;
               var sec = isMe ? roomSeconds : m.study_seconds;
               if (!isMe && m.is_timer_running && m.last_seen_at) {
-                var extra = Math.max(0, Math.floor((Date.now() - new Date(m.last_seen_at).getTime()) / 1000));
+                var extra = Math.max(0, Math.floor((Date.now() - Math.max(new Date(m.last_seen_at).getTime(), todayStartMs())) / 1000));
                 sec += Math.min(extra, 43200);
               }
               return { name: m.name, sec: sec, running: isMe ? roomTimerRunning : m.is_timer_running, isMe: isMe };
@@ -4749,6 +4784,7 @@
 
       function syncRoomClockFromWallTime() {
         if (!roomTimerRunning || !roomStartTimestamp) return;
+        roomDayRollover();
         roomSeconds = roomBaseSeconds + Math.max(0, Math.floor((Date.now() - roomStartTimestamp) / 1000));
         updateRoomClockDisplay();
         renderRoomMembersCompact();
@@ -4763,6 +4799,7 @@
       function renderOda() {
         document.getElementById('oda-current-name').textContent = state.roomName || 'Henüz bir odada değilsin';
         document.getElementById('oda-code-badge').textContent = state.roomCode || '—';
+        roomDayRollover();
         updateRoomClockDisplay();
         renderRoomMembersCompact();
 
