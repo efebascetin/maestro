@@ -2487,7 +2487,14 @@
          Aktif gün = o gün en az bir görevi tamamlanmış gün.
          Bugün henüz aktif değilse seri bozulmaz, dünden geriye sayılır. */
       function isActiveStudyDay(dateKey) {
-        return (state.tasks || []).some(function (t) { return t.done && t.dateKey === dateKey; });
+        return (state.tasks || []).some(function (t) { return countsForStreak(t) && t.dateKey === dateKey; });
+      }
+
+      /* Seri yalnızca o günün görevi o gün tamamlanınca artar: başka bir günün görevini
+         bugün işaretlemek (ya da bugünün görevini sonradan) seriyi artırmaz.
+         doneOn alanı olmayan eski görevler eskisi gibi sayılır. */
+      function countsForStreak(t) {
+        return !!(t && t.done && t.dateKey && (!t.doneOn || t.doneOn === t.dateKey));
       }
 
       function computePersonalStreak() {
@@ -2571,7 +2578,7 @@
         var userDataSettled = !userDataAvailable || (userDataLastPull > 0 && !userDataBusy);
         if (userDataSettled && !(todayKey in activitySent)) counts[todayKey] = 0;
         (state.tasks || []).forEach(function (t) {
-          if (t.done && t.dateKey && t.dateKey <= todayKey && t.dateKey >= oldestKey) {
+          if (countsForStreak(t) && t.dateKey <= todayKey && t.dateKey >= oldestKey) {
             counts[t.dateKey] = (counts[t.dateKey] || 0) + 1;
           }
         });
@@ -5461,7 +5468,10 @@
         } else if (action === 'toggle-task') {
           var tid = Number(target.getAttribute('data-id'));
           state.tasks = state.tasks.map(function (t) {
-            if (t.id === tid) t.done = !t.done;
+            if (t.id === tid) {
+              t.done = !t.done;
+              if (t.done) t.doneOn = getOffsetDateKey(0); else delete t.doneOn;
+            }
             return t;
           });
           if (refreshPersonalStreak()) {
