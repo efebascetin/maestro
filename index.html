@@ -70,6 +70,72 @@
       --accent-text: #bfdbfe;
     }
 
+
+    /* =========================================================
+       MAESTRO PRO
+       ========================================================= */
+    [data-theme="yellow"] {
+      --accent: #a16207;
+      --accent-mid: #eab308;
+      --accent-bright: #facc15;
+      --accent-soft: rgba(202, 138, 4, 0.22);
+      --accent-border: rgba(250, 204, 21, 0.45);
+      --accent-glow: rgba(234, 179, 8, 0.34);
+      --accent-text: #fef08a;
+    }
+    [data-theme="yellow"] .btn-primary,
+    [data-theme="yellow"] .nav-zen-btn,
+    [data-theme="yellow"] .pro-cta { color: #1c1400 !important; }
+    [data-theme="purple"] {
+      --accent: #6d28d9;
+      --accent-mid: #8b5cf6;
+      --accent-bright: #a78bfa;
+      --accent-soft: rgba(109, 40, 217, 0.24);
+      --accent-border: rgba(167, 139, 250, 0.45);
+      --accent-glow: rgba(109, 40, 217, 0.38);
+      --accent-text: #ddd6fe;
+    }
+    [data-theme="winter"] {
+      --accent: #0e7490;
+      --accent-mid: #22b8cf;
+      --accent-bright: #7dd3fc;
+      --accent-soft: rgba(14, 116, 144, 0.24);
+      --accent-border: rgba(125, 211, 252, 0.45);
+      --accent-glow: rgba(34, 184, 207, 0.34);
+      --accent-text: #e0f2fe;
+    }
+    /* Pro alanları yalnızca Pro hesapta görünür */
+    body:not(.pro-on) .pro-only { display: none !important; }
+    body.pro-on #hdr-rank-title + .accent-pill { display: none; } /* dar ekranda PRO etiketine yer aç */
+    .pro-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 9px; font-weight: 900; letter-spacing: 0.06em;
+      padding: 2px 7px; border-radius: 999px;
+      color: #1c1400; background: linear-gradient(135deg, #fde68a, #f59e0b);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+      white-space: nowrap;
+    }
+    .pro-lock {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(0,0,0,0.25));
+      border: 1px dashed rgba(251, 191, 36, 0.45); border-radius: 14px; padding: 10px 12px;
+    }
+    .pro-cta {
+      font-size: 11px; font-weight: 900; padding: 8px 12px; border-radius: 12px;
+      color: #1c1400; background: linear-gradient(135deg, #fde68a, #f59e0b); white-space: nowrap;
+    }
+    .pro-topic-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 11px; background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06); font-size: 12px; color: #e4e4e7; width: 100%; text-align: left;
+    }
+    .pro-status { font-size: 10px; font-weight: 900; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .logo-badge.frame-gold { box-shadow: 0 0 0 2px #f59e0b, 0 0 14px rgba(245,158,11,0.55); }
+    .logo-badge.frame-neon { box-shadow: 0 0 0 2px var(--accent-bright), 0 0 16px var(--accent-glow); }
+    .logo-badge.frame-snow { box-shadow: 0 0 0 2px #e0f2fe, 0 0 14px rgba(186,230,253,0.6); }
+
+    summary::-webkit-details-marker { display: none; }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -706,6 +772,10 @@
       gap: 14px;
     }
 
+    /* Uzun karnede üst kısım ekran dışında kalmasın */
+    #modal-karne { align-items: flex-start; }
+    #modal-karne > .modal-card { margin: auto; }
+
     .fullscreen-sheet {
       position: fixed;
       inset: 0;
@@ -1032,6 +1102,7 @@
           </div>
         </div>
 
+
         <!-- 3. Zen Modu + Not Bırak -->
         <div class="glass-card" style="width:100%;padding:18px;display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;align-items:center;gap:12px;width:100%;min-width:0;">
@@ -1182,6 +1253,41 @@
           </div>
         </div>
 
+
+        <!-- PRO: Ders bazlı analiz, tahmini sıralama, konu takibi -->
+        <div class="glass-card pro-only" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <span style="font-size:10px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:var(--accent-bright);display:block;">DETAYLI DENEME ANALİZİ</span>
+              <h3 style="font-size:16px;font-weight:900;color:#fff;margin-top:2px;">Ders Bazlı Netler</h3>
+            </div>
+            <span class="pro-badge">✨ PRO</span>
+          </div>
+          <div id="pro-subject-analysis" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+
+        <div class="glass-card pro-only" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <span style="font-size:10px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:var(--accent-bright);display:block;">HEDEF HESABI</span>
+              <h3 style="font-size:16px;font-weight:900;color:#fff;margin-top:2px;">Tahmini Sıralama</h3>
+            </div>
+            <span class="pro-badge">✨ PRO</span>
+          </div>
+          <div id="pro-rank-estimate" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+
+        <button type="button" data-action="pro-open-topics" class="glass-card pro-only" style="padding:16px;width:100%;text-align:left;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
+            <div>
+              <span style="font-size:10px;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:var(--accent-bright);display:block;">MÜFREDAT İLERLEMESİ</span>
+              <h3 style="font-size:16px;font-weight:900;color:#fff;margin-top:2px;">📚 Konu Takibi</h3>
+            </div>
+            <span class="pro-badge">✨ PRO</span>
+          </div>
+          <div id="pro-topics-summary" style="display:flex;flex-direction:column;gap:8px;width:100%;"></div>
+        </button>
+
         <!-- 3. Connected Monthly Calendar & Reminder / Task Planner -->
         <div class="glass-card" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -1264,6 +1370,9 @@
           <button type="button" data-action="clear-topic-filter" style="font-size:11px;font-weight:900;color:#fff;">Temizle ✕</button>
         </div>
 
+
+        <!-- PRO: ders/konu filtresi ve soru sayacı -->
+        <div id="pro-pool-tools" class="pro-only" style="display:flex;flex-direction:column;gap:8px;"></div>
         <div id="question-pool-list" style="display:flex;flex-direction:column;gap:10px;"></div>
       </section>
 
@@ -1310,6 +1419,9 @@
           </div>
         </div>
 
+
+        <!-- PRO: Odalarım -->
+        <div id="pro-rooms-card" class="glass-card pro-only hidden" style="padding:14px;display:flex;flex-direction:column;gap:8px;"></div>
         <div class="plan-hero-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
           <div>
             <div style="display:flex;align-items:center;gap:6px;">
@@ -1518,6 +1630,40 @@
         </div>
       </div>
 
+
+      <button type="button" data-action="pro-open" class="plan-hero-card pro-only" style="width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;">
+        <div>
+          <span class="pro-badge">✨ MAESTRO PRO</span>
+          <span id="prof-pro-sub" style="font-size:11px;color:var(--text-secondary);display:block;margin-top:5px;">Bu hesapta açık ✓</span>
+        </div>
+        <span class="accent-pill" style="flex-shrink:0;">İncele →</span>
+      </button>
+
+      <div class="pro-only">
+        <span style="font-size:11px;font-weight:800;color:var(--text-secondary);display:flex;align-items:center;gap:6px;margin-bottom:8px;">Pro Temaları <span class="pro-badge">PRO</span></span>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+          <button type="button" data-action="pick-theme" data-theme-pick="yellow" class="theme-choice-btn" style="padding:10px 6px;border-radius:14px;background:#07070a;border:1px solid rgba(255,255,255,0.12);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;">
+            <span style="width:12px;height:12px;border-radius:999px;background:#ca8a04;border:1px solid #facc15;display:inline-block;"></span><span>Sarı</span>
+          </button>
+          <button type="button" data-action="pick-theme" data-theme-pick="purple" class="theme-choice-btn" style="padding:10px 6px;border-radius:14px;background:#07070a;border:1px solid rgba(255,255,255,0.12);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;">
+            <span style="width:12px;height:12px;border-radius:999px;background:#6d28d9;border:1px solid #a78bfa;display:inline-block;"></span><span>Mor</span>
+          </button>
+          <button type="button" data-action="pick-theme" data-theme-pick="winter" class="theme-choice-btn" style="padding:10px 6px;border-radius:14px;background:#07070a;border:1px solid rgba(255,255,255,0.12);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;">
+            <span style="width:12px;height:12px;border-radius:999px;background:#0e7490;border:1px solid #7dd3fc;display:inline-block;"></span><span>Kış</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pro-only">
+        <span style="font-size:11px;font-weight:800;color:var(--text-secondary);display:flex;align-items:center;gap:6px;margin-bottom:8px;">Profil Çerçevesi <span class="pro-badge">PRO</span></span>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+          <button type="button" data-action="pro-pick-frame" data-frame="" class="pro-frame-btn btn-secondary" style="font-size:11px;padding:8px 4px;">Yok</button>
+          <button type="button" data-action="pro-pick-frame" data-frame="gold" class="pro-frame-btn btn-secondary" style="font-size:11px;padding:8px 4px;">🥇 Altın</button>
+          <button type="button" data-action="pro-pick-frame" data-frame="neon" class="pro-frame-btn btn-secondary" style="font-size:11px;padding:8px 4px;">💡 Neon</button>
+          <button type="button" data-action="pro-pick-frame" data-frame="snow" class="pro-frame-btn btn-secondary" style="font-size:11px;padding:8px 4px;">❄️ Kar</button>
+        </div>
+      </div>
+
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#07070a;border:1px solid var(--accent-border);border-radius:14px;padding:9px 12px;">
         <div style="min-width:0;">
           <span style="font-size:10px;font-weight:900;color:var(--accent-bright);display:block;">SUPABASE BULUT HESABI</span>
@@ -1652,6 +1798,9 @@
 
       <div id="rank-hero-card" class="plan-hero-card" style="text-align:center;padding:15px;"></div>
 
+      <div id="pro-freeze-card" class="pro-only"></div>
+
+
       <div style="display:flex;flex-direction:column;gap:6px;">
         <span style="font-size:10px;font-weight:900;letter-spacing:0.06em;color:var(--text-secondary);">TÜM RÜTBELER (10 SEVİYE)</span>
         <div id="rank-tiers-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;padding-right:2px;"></div>
@@ -1785,6 +1934,45 @@
     </div>
   </div>
 
+
+  <!-- =========================================================
+       MAESTRO PRO: TANITIM VE PLANLAR
+       ========================================================= -->
+  <div id="sheet-pro" class="fullscreen-sheet hidden">
+    <div style="width:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding-bottom:28px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;">
+        <div>
+          <span class="pro-badge">✨ MAESTRO PRO</span>
+          <h2 style="font-size:22px;font-weight:900;color:#fff;margin-top:6px;letter-spacing:-0.02em;">Pro bu hesapta açık</h2>
+        </div>
+        <button type="button" data-action="close-modal" data-target="sheet-pro" style="width:34px;height:34px;border-radius:999px;background:rgba(255,255,255,0.08);font-weight:800;">✕</button>
+      </div>
+      <p id="pro-reason-text" style="font-size:12px;color:var(--text-secondary);line-height:1.5;"></p>
+      <div id="pro-feature-list" class="glass-card" style="padding:14px;display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAESTRO PRO: KONU TAKİBİ
+       ========================================================= -->
+  <div id="sheet-topics" class="fullscreen-sheet hidden">
+    <div style="width:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding-bottom:28px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;">
+        <div>
+          <span class="pro-badge">✨ PRO</span>
+          <h2 style="font-size:20px;font-weight:900;color:#fff;margin-top:6px;">Konu Takibi</h2>
+        </div>
+        <button type="button" data-action="close-modal" data-target="sheet-topics" style="width:34px;height:34px;border-radius:999px;background:rgba(255,255,255,0.08);font-weight:800;">✕</button>
+      </div>
+      <p style="font-size:11px;color:var(--text-secondary);line-height:1.5;">Konuya dokundukça durumu değişir: <b style="color:#fde68a;">Çalışıyorum</b> → <b style="color:#6ee7b7;">Bitti</b> → <b style="color:#fda4af;">Tekrar lazım</b> → boş.</p>
+      <div style="display:flex;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:3px;gap:4px;align-self:flex-start;">
+        <button type="button" data-action="pro-topic-tab" data-exam="TYT" class="pro-topic-tab" style="padding:6px 16px;border-radius:9px;font-size:12px;font-weight:800;">TYT</button>
+        <button type="button" data-action="pro-topic-tab" data-exam="AYT" class="pro-topic-tab" style="padding:6px 16px;border-radius:9px;font-size:12px;font-weight:800;">AYT</button>
+      </div>
+      <div id="pro-topics-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
   <div id="modal-karne" class="modal-backdrop hidden">
     <div class="modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -1812,6 +2000,13 @@
           </div>
           <span class="accent-pill" style="flex-shrink:0;">7 Gün →</span>
         </button>
+        <button type="button" data-action="karne-pick" data-karne-mode="monthly" class="glass-card pro-only" style="width:100%;padding:16px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div>
+            <strong style="font-size:15px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px;">Aylık Karne <span class="pro-badge">PRO</span></strong>
+            <span style="font-size:11px;color:var(--text-secondary);">Not, geçen ayla karşılaştırma, takvim, denemeler ve öneriler</span>
+          </div>
+          <span class="accent-pill" style="flex-shrink:0;">30 Gün →</span>
+        </button>
       </div>
 
       <!-- Adım 2: Seçilen karne -->
@@ -1821,6 +2016,7 @@
           <button type="button" data-action="karne-back" class="btn-secondary" style="font-size:12px;">← Değiştir</button>
           <button type="button" data-action="copy-karne" class="btn-primary" style="font-size:12px;">📋 Özeti Kopyala</button>
         </div>
+        <button type="button" data-action="pro-share-karne" class="btn-secondary pro-only" style="font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px;">🖼 Resim Olarak Paylaş <span class="pro-badge">PRO</span></button>
       </div>
     </div>
   </div>
@@ -2531,6 +2727,7 @@
         var todayKey = getOffsetDateKey(0);
         state.todayMinutes = (state.todayMinutes || 0) + m;
         state.studyLog[todayKey] = (state.studyLog[todayKey] || 0) + m;
+        proRecordStudyHour(m);
         if (refreshPersonalStreak()) renderHeader();
       }
 
@@ -2538,6 +2735,7 @@
          Aktif gün = o gün en az bir görevi tamamlanmış gün.
          Bugün henüz aktif değilse seri bozulmaz, dünden geriye sayılır. */
       function isActiveStudyDay(dateKey) {
+        if (isPro() && (state.streakFreezes || []).indexOf(dateKey) !== -1) return true;
         if (state.earnedDays && state.earnedDays[dateKey]) return true;
         return (state.tasks || []).some(function (t) { return countsForStreak(t) && t.dateKey === dateKey; });
       }
@@ -3172,6 +3370,7 @@
         SYNC_SCALAR_KEYS.forEach(function (k) { n[k] = d[k] || ''; });
         n.studyLog = d.studyLog || {};
         n.earnedDays = (d.earnedDays && typeof d.earnedDays === 'object') ? d.earnedDays : {};
+        if (d.proData && typeof d.proData === 'object') n.proData = d.proData;
         n.timerSync = (d.timerSync && typeof d.timerSync === 'object') ? d.timerSync : {};
         return n;
       }
@@ -3184,6 +3383,34 @@
       function syncItemKey(item) {
         return (item && item.id !== undefined && item.id !== null) ? String(item.id) : syncHash(stableStr(item));
       }
+      /* Pro verileri: konu takibi, dondurulan günler, çalışma saatleri, profil çerçevesi. Boşsa hiç gönderilmez. */
+      function pickProData() {
+        var p = {};
+        if (Object.keys(state.topicProgress || {}).length) p.topics = state.topicProgress;
+        if ((state.streakFreezes || []).length) p.freezes = state.streakFreezes;
+        if (Object.keys(state.studyHours || {}).length) p.hours = state.studyHours;
+        if (state.avatarFrame) p.frame = state.avatarFrame;
+        return Object.keys(p).length ? p : undefined;
+      }
+      function mergeProData(local, cloud, base) {
+        local = local || {}; cloud = cloud || {}; base = base || {};
+        var bt = base.topics || {}, lt = local.topics || {}, ct = cloud.topics || {}, topics = {};
+        Object.keys(lt).concat(Object.keys(ct)).forEach(function (k) {
+          var v = (lt[k] || '') !== (bt[k] || '') ? lt[k] : ct[k]; /* bu cihazda değiştiyse buradaki geçerli */
+          if (v) topics[k] = v;
+        });
+        var hours = {};
+        [local.hours || {}, cloud.hours || {}].forEach(function (h) { Object.keys(h).forEach(function (k) { hours[k] = Math.max(hours[k] || 0, Number(h[k]) || 0); }); });
+        var freezes = (cloud.freezes || []).slice();
+        (local.freezes || []).forEach(function (k) { if (freezes.indexOf(k) === -1) freezes.push(k); });
+        var out = {};
+        if (Object.keys(topics).length) out.topics = topics;
+        if (freezes.length) out.freezes = freezes;
+        if (Object.keys(hours).length) out.hours = hours;
+        var frame = (local.frame || '') !== (base.frame || '') ? local.frame : cloud.frame;
+        if (frame) out.frame = frame;
+        return Object.keys(out).length ? out : undefined;
+      }
       function pickSyncedData() {
         var d = {};
         SYNC_LIST_KEYS.forEach(function (k) { d[k] = Array.isArray(state[k]) ? state[k] : []; });
@@ -3191,6 +3418,8 @@
         d.studyLog = state.studyLog || {};
         d.earnedDays = state.earnedDays || {};
         d.timerSync = state.timerSync || {};
+        var pd = pickProData();
+        if (pd) d.proData = pd;
         return d;
       }
       function buildSyncBase(d) {
@@ -3200,6 +3429,7 @@
           (d[k] || []).forEach(function (it) { base.lists[k][syncItemKey(it)] = syncHash(stableStr(it)); });
         });
         SYNC_SCALAR_KEYS.forEach(function (k) { base.scalars[k] = syncHash(String(d[k] || '')); });
+        if (d.proData) base.pro = { topics: Object.assign({}, d.proData.topics || {}), frame: d.proData.frame || '' };
         return base;
       }
       function mergeSyncList(localArr, cloudArr, baseMap) {
@@ -3244,6 +3474,8 @@
         [local.earnedDays || {}, cloud.earnedDays || {}].forEach(function (ed) {
           Object.keys(ed).forEach(function (day) { m.earnedDays[day] = Math.max(m.earnedDays[day] || 0, Number(ed[day]) || 0); });
         });
+        var mp = mergeProData(local.proData, cloud.proData, base && base.pro);
+        if (mp) m.proData = mp;
         /* Sayaçlar: her sayaç için en son değiştirilen durum geçerli */
         m.timerSync = {};
         ['zen', 'room'].forEach(function (k) {
@@ -3261,6 +3493,11 @@
         renderHomeNote();
         state.studyLog = d.studyLog || {};
         state.earnedDays = d.earnedDays || {};
+        var pd = d.proData || {};
+        state.topicProgress = pd.topics || {};
+        state.streakFreezes = pd.freezes || [];
+        state.studyHours = pd.hours || {};
+        state.avatarFrame = pd.frame || '';
         state.timerSync = d.timerSync || {};
         applyTimerSync(state.timerSync);
         ensureDayRollover();
@@ -3289,6 +3526,10 @@
             state.profilePhoto = '';
             state.studyLog = {};
             state.earnedDays = {};
+            state.topicProgress = {};
+            state.streakFreezes = [];
+            state.studyHours = {};
+            state.avatarFrame = '';
             state.todayMinutes = 0;
             meta = {};
           }
@@ -3415,6 +3656,7 @@
         currentUser = user;
         updateAuthUI();
         if (!currentUser) return;
+        await proLoadAccount();
 
         /* Örnek veriler yalnızca destek hesabında */
         if (String(currentUser.email || '').toLowerCase() === DEMO_ACCOUNT_EMAIL && !state.demoLoaded) {
@@ -3534,6 +3776,7 @@
          ========================================================= */
       function applyTheme(themeKey) {
         var valid = (themeKey === 'green' || themeKey === 'pink' || themeKey === 'blue') ? themeKey : 'red';
+        if (PRO_THEMES.indexOf(themeKey) !== -1 && isPro()) valid = themeKey;
         if (valid === 'red') {
           document.documentElement.removeAttribute('data-theme');
         } else {
@@ -3549,6 +3792,7 @@
       }
 
       function renderHeader() {
+        proRenderHeaderBadge();
         var name = state.userName || 'Öğrenci';
         var photo = state.profilePhoto || '';
         var rankInfo = getRankInfo(state.personalStreak || 0);
@@ -4545,6 +4789,7 @@
       }
 
       function renderAnaliz() {
+        proRenderAnaliz();
         renderErrorRadarCompact();
         renderExamChart();
         renderCalendar();
@@ -4559,7 +4804,9 @@
       var activeBoardQuestionId = null;
 
       function renderHavuz() {
+        proRenderHavuzExtras();
         var list = (state.questions || []).filter(function (q) {
+          if (!proPoolFilterPass(q)) return false;
           if (activeTopicFilter && String(q.topic || '').toLowerCase().indexOf(activeTopicFilter.toLowerCase()) === -1) {
             return false;
           }
@@ -4957,6 +5204,7 @@
       }
 
       function renderOda() {
+        proRenderRooms();
         document.getElementById('oda-current-name').textContent = state.roomName || 'Henüz bir odada değilsin';
         document.getElementById('oda-code-badge').textContent = state.roomCode || '—';
         roomDayRollover();
@@ -5379,6 +5627,7 @@
           showToast('Profil fotoğrafı kaldırıldı');
         } else if (action === 'pick-theme') {
           var tPick = target.getAttribute('data-theme-pick');
+          if (PRO_THEMES.indexOf(tPick) !== -1 && !isPro()) { proOpen('Sarı, mor ve kış temaları Maestro Pro ile açılır.'); return; }
           state.theme = tPick;
           applyTheme(tPick);
         } else if (action === 'save-profile') {
@@ -5557,6 +5806,13 @@
             state.friends = [];
             state.friendRequests = [];
             state.myFriendCode = '';
+            state.blockedUsers = [];
+            state.reportedContent = [];
+            state.proAccount = '';
+            state.myRooms = [];
+            proRoomsLoadedAt = 0;
+            proApplyVisibility();
+            applyTheme(state.theme || 'red');
             activitySent = {};
             if (userDataPushTimer) { clearTimeout(userDataPushTimer); userDataPushTimer = null; }
             state.roomId = null;
@@ -5576,6 +5832,7 @@
           });
         } else if (action === 'open-rank-modal') {
           renderRankModal();
+          proRenderFreezeCard();
           document.getElementById('modal-ranks').classList.remove('hidden');
         } else if (action === 'open-friend-streak') {
           renderFriendStreakModal();
@@ -5690,7 +5947,15 @@
           showKarneChoice();
           document.getElementById('modal-karne').classList.remove('hidden');
         } else if (action === 'karne-pick') {
-          renderKarne(target.getAttribute('data-karne-mode') === 'weekly' ? 'weekly' : 'daily');
+          var kMode = target.getAttribute('data-karne-mode');
+          if (kMode === 'monthly') {
+            if (!isPro()) { proOpen('Aylık karne Maestro Pro ile açılır.'); return; }
+            proKarneMode = 'monthly';
+            proRenderMonthlyKarne();
+            return;
+          }
+          proKarneMode = kMode === 'weekly' ? 'weekly' : 'daily';
+          renderKarne(proKarneMode);
         } else if (action === 'karne-back') {
           showKarneChoice();
         } else if (action === 'copy-karne') {
@@ -5897,6 +6162,7 @@
           var rsn = document.getElementById('aq-reason').value;
           var qTxt = document.getElementById('aq-text').value.trim() || (exType + ' ' + brName + ' — ' + topName + ' örnek soru kaydı.');
           var fullSubj = exType + ' ' + brName;
+          if (!proCanAddQuestion()) return;
           state.questions.unshift({
             id: Date.now(),
             examType: exType,
@@ -6100,6 +6366,7 @@
             showToast('Oda kurmak için önce hesabınla giriş yap.');
             return;
           }
+          if (!(await proRoomGate())) return;
           syncProfileToCloud().then(async function () {
             /* Oda kodu sunucuda üretilir: 5 karakter, benzersiz */
             var rRes = await sb.from('study_rooms').insert({ name: rName, created_by: currentUser.id }).select().single();
@@ -6129,6 +6396,7 @@
             showToast('Odaya katılmak için önce hesabınla giriş yap.');
             return;
           }
+          if (!(await proRoomGate())) return;
           syncProfileToCloud().then(async function () {
             var jRes = await sb.rpc('join_room', { p_code: joinCode });
             if (jRes.error) { showToast('Odaya katılınamadı, tekrar dene.'); return; }
@@ -6310,6 +6578,7 @@
           var rqId = Number(target.getAttribute('data-rqid'));
           var rqObj = (state.roomQuestions || []).find(function (x) { return x.id === rqId; });
           if (!rqObj) return;
+          if (!proCanAddQuestion()) return;
           state.questions.unshift({
             id: Date.now(),
             examType: String(rqObj.subject || '').indexOf('TYT') !== -1 ? 'TYT' : 'AYT',
@@ -6926,10 +7195,844 @@
         if (currentUser) pullUserData(false);
       });
 
+
+      /* =========================================================
+         MAESTRO PRO (yalnızca pro_accounts listesindeki hesaplarda görünür)
+         ========================================================= */
+      var PRO_POOL_FREE_LIMIT = 30;
+      var PRO_ROOM_LIMIT = 5;
+      var PRO_FREEZES_PER_MONTH = 3;
+      var PRO_THEMES = ['yellow', 'purple', 'winter'];
+      var proTopicExam = 'TYT';
+      var proRankRevealed = false;
+      var proPoolSubject = '';
+      var proPoolSearch = '';
+      var proKarneMode = 'daily';
+
+      /* state.proAccount: Pro olduğu sunucudan doğrulanan hesabın kimliği (çevrimdışı açılışta da hatırlanır) */
+      function isPro() { return !!state.proAccount && (!currentUser || currentUser.id === state.proAccount); }
+      function proApplyVisibility() { document.body.classList.toggle('pro-on', isPro()); }
+      async function proLoadAccount() {
+        if (!sb || !currentUser) return;
+        var was = isPro();
+        try {
+          var res = await sb.from('pro_accounts').select('user_id').eq('user_id', currentUser.id).maybeSingle();
+          if (!res.error) state.proAccount = res.data ? currentUser.id : '';
+        } catch (e) {}
+        saveState();
+        proApplyVisibility();
+        if (was !== isPro()) proRefreshAll();
+      }
+
+      var PRO_FEATURES = [
+        ['📈', 'Detaylı deneme analizi', 'Ders ders net grafikleri, son denemeye göre değişim ve en çok yanlış yaptığın konular'],
+        ['🔮', 'Tahmini sıralama', 'Netlerine göre yaklaşık sıralaman ve hedefin için kaç net gerektiği'],
+        ['🧠', 'Akıllı soru havuzu', 'Sınırsız soru, arama, ders ve konuya göre filtre'],
+        ['📚', 'Konu takibi', 'TYT/AYT konularının tamamı, derslere göre ilerleme yüzdesi'],
+        ['🗓️', 'Gelişmiş karne', 'Aylık rapor, ders dağılımı, en verimli gün/saat, karneyi resim olarak paylaşma'],
+        ['❄️', 'Seri dondurma', 'Hasta olduğun günlerde serin bozulmasın (ayda 3 gün)'],
+        ['🚪', 'Birden fazla oda', 'Aynı anda ' + PRO_ROOM_LIMIT + ' çalışma odasına kadar katıl, odalar arasında geç'],
+        ['🎨', 'Pro temaları ve çerçeveler', 'Sarı, mor, kış temaları ve profil çerçeveleri']
+      ];
+
+      function proOpen(reason) {
+        document.getElementById('pro-reason-text').textContent = reason || 'Bu özelliklerin hepsini kullanabilirsin.';
+        document.getElementById('pro-feature-list').innerHTML = PRO_FEATURES.map(function (f) {
+          return '<div style="display:flex;gap:10px;align-items:flex-start;">' +
+            '<span style="font-size:18px;line-height:1.2;">' + f[0] + '</span>' +
+            '<div><strong style="font-size:13px;color:#fff;display:block;">' + escapeHtml(f[1]) + '</strong>' +
+            '<span style="font-size:11px;color:var(--text-secondary);line-height:1.45;">' + escapeHtml(f[2]) + '</span></div></div>';
+        }).join('');
+        document.getElementById('sheet-pro').classList.remove('hidden');
+      }
+
+      function proLockHtml(text, reason) {
+        return '<div class="pro-lock"><span style="font-size:11px;color:#fde68a;font-weight:700;line-height:1.45;">🔒 ' + escapeHtml(text) + '</span>' +
+          '<button type="button" data-action="pro-open" data-pro-reason="' + escapeHtml(reason || '') + '" class="pro-cta">Pro ile Aç</button></div>';
+      }
+
+      function proRefreshAll() {
+        proApplyVisibility();
+        applyTheme(state.theme || 'red');
+        renderHeader();
+        renderBugun();
+        renderAnaliz();
+        renderHavuz();
+        renderOda();
+      }
+
+      /* ---------- Başlık rozeti ve profil çerçevesi ---------- */
+      function proRenderHeaderBadge() {
+        var badge = document.querySelector('.top-header .logo-badge');
+        if (badge) {
+          badge.classList.remove('frame-gold', 'frame-neon', 'frame-snow');
+          if (isPro() && state.avatarFrame) badge.classList.add('frame-' + state.avatarFrame);
+        }
+        var title = document.getElementById('hdr-rank-title');
+        if (!title || !title.parentNode) return;
+        var pb = document.getElementById('hdr-pro-badge');
+        if (isPro()) {
+          if (!pb) {
+            pb = document.createElement('span');
+            pb.id = 'hdr-pro-badge';
+            pb.className = 'pro-badge';
+            pb.textContent = 'PRO';
+            title.parentNode.appendChild(pb);
+          }
+        } else if (pb) {
+          pb.remove();
+        }
+        document.querySelectorAll('.pro-frame-btn').forEach(function (b) {
+          var on = (b.getAttribute('data-frame') || '') === (state.avatarFrame || '');
+          b.style.borderColor = on ? 'var(--accent-bright)' : '';
+          b.style.color = on ? '#fff' : '';
+        });
+      }
+
+      /* ---------- Deneme verisi: ders netlerini ayrıştır ---------- */
+      var PRO_SUBJECT_ALIASES = { 'Mat': 'Matematik', 'Türk': 'Edebiyat', 'Biyo': 'Biyoloji' };
+      var PRO_SUBJECT_COLORS = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#fb7185'];
+
+      function proExamNets(ex) {
+        var out = {};
+        String(ex.breakdown || '').split('•').forEach(function (part) {
+          var m = part.split(':');
+          if (m.length < 2) return;
+          var label = m[0].trim();
+          label = PRO_SUBJECT_ALIASES[label] || label;
+          var v = parseFloat(String(m[1]).replace(',', '.'));
+          if (label && !isNaN(v)) out[label] = v;
+        });
+        return out;
+      }
+
+      function proWrongTopics(limit) {
+        var counts = {};
+        (state.questions || []).forEach(function (q) {
+          if (q.solved) return;
+          var k = (q.subject || '') + ' • ' + (q.topic || 'Genel');
+          counts[k] = (counts[k] || 0) + 1;
+        });
+        return Object.keys(counts).map(function (k) { return { name: k, n: counts[k] }; })
+          .sort(function (a, b) { return b.n - a.n; }).slice(0, limit || 5);
+      }
+
+      function proRenderSubjectAnalysis() {
+        var box = document.getElementById('pro-subject-analysis');
+        if (!box) return;
+        if (!isPro()) {
+          box.innerHTML = proLockHtml('Matematik, Türkçe, Fen, Sosyal… her dersin netini ayrı çizgide gör, hangi dersin geride kaldığını anında anla.', 'Ders bazlı net analizi Maestro Pro ile açılır.');
+          return;
+        }
+        var html = '';
+        ['TYT', 'AYT'].forEach(function (type) {
+          var exams = (state.exams || []).filter(function (e) { return e.type === type; });
+          if (!exams.length) return;
+          var subjects = [];
+          var series = exams.map(function (e) {
+            var n = proExamNets(e);
+            Object.keys(n).forEach(function (s) { if (subjects.indexOf(s) === -1) subjects.push(s); });
+            return n;
+          });
+          var maxV = 1;
+          series.forEach(function (n) { subjects.forEach(function (s) { if (n[s] > maxV) maxV = n[s]; }); });
+          maxV = Math.ceil(maxV / 5) * 5;
+          var W = 320, H = 130, padL = 24, padR = 8, padT = 8, padB = 18;
+          var stepX = exams.length > 1 ? (W - padL - padR) / (exams.length - 1) : 0;
+          function px(i) { return padL + (exams.length > 1 ? i * stepX : (W - padL - padR) / 2); }
+          function py(v) { return padT + (H - padT - padB) * (1 - Math.max(0, v) / maxV); }
+          var grid = '';
+          [0, 0.5, 1].forEach(function (f) {
+            var y = py(maxV * f);
+            grid += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 4"/>' +
+              '<text x="' + (padL - 4) + '" y="' + (y + 3) + '" font-size="8" fill="#a1a1aa" text-anchor="end">' + Math.round(maxV * f) + '</text>';
+          });
+          var lines = subjects.map(function (s, si) {
+            var col = PRO_SUBJECT_COLORS[si % PRO_SUBJECT_COLORS.length];
+            var pts = [];
+            series.forEach(function (n, i) { if (n[s] != null) pts.push(px(i) + ',' + py(n[s])); });
+            var dots = series.map(function (n, i) { return n[s] != null ? '<circle cx="' + px(i) + '" cy="' + py(n[s]) + '" r="2.6" fill="' + col + '"/>' : ''; }).join('');
+            return '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' + dots;
+          }).join('');
+          var xl = exams.map(function (e, i) {
+            var anc = exams.length > 1 ? (i === 0 ? 'start' : (i === exams.length - 1 ? 'end' : 'middle')) : 'middle';
+            return '<text x="' + px(i) + '" y="' + (H - 4) + '" font-size="8" fill="#a1a1aa" text-anchor="' + anc + '">' + escapeXml(e.date || '') + '</text>';
+          }).join('');
+          var last = series[series.length - 1], prev = series.length > 1 ? series[series.length - 2] : null;
+          var rows = subjects.map(function (s, si) {
+            var col = PRO_SUBJECT_COLORS[si % PRO_SUBJECT_COLORS.length];
+            var v = last[s] != null ? last[s] : null;
+            var d = (prev && v != null && prev[s] != null) ? v - prev[s] : null;
+            var avg = series.filter(function (n) { return n[s] != null; }).reduce(function (a, n, _, arr) { return a + n[s] / arr.length; }, 0);
+            var dTxt = d == null ? '' : '<span style="color:' + (d >= 0 ? '#6ee7b7' : '#fda4af') + ';font-weight:900;">' + (d >= 0 ? '▲ +' : '▼ ') + d.toFixed(2) + '</span>';
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;">' +
+              '<span style="display:flex;align-items:center;gap:6px;color:#e4e4e7;font-weight:800;"><span style="width:9px;height:9px;border-radius:3px;background:' + col + ';display:inline-block;"></span>' + escapeHtml(s) + '</span>' +
+              '<span class="tabular" style="color:var(--text-secondary);">Son <b style="color:#fff;">' + (v == null ? '—' : v.toFixed(2)) + '</b> • Ort ' + avg.toFixed(1) + ' ' + dTxt + '</span></div>';
+          }).join('');
+          html += '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;">' +
+            '<span style="font-size:11px;font-weight:900;color:var(--accent-bright);">' + type + ' • ' + exams.length + ' deneme</span>' +
+            '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;">' + grid + lines + xl + '</svg>' + rows + '</div>';
+        });
+        if (!html) html = '<div style="font-size:12px;color:var(--text-secondary);">Deneme ekledikçe ders bazlı grafiklerin burada oluşacak.</div>';
+        var wt = proWrongTopics(5);
+        html += '<div style="display:flex;flex-direction:column;gap:5px;"><span style="font-size:10px;font-weight:900;letter-spacing:0.05em;color:var(--text-secondary);">EN ÇOK YANLIŞ YAPTIĞIN KONULAR</span>' +
+          (wt.length ? wt.map(function (t, i) {
+            return '<div style="display:flex;justify-content:space-between;font-size:11px;color:#e4e4e7;"><span>' + (i + 1) + '. ' + escapeHtml(t.name) + '</span><b style="color:#fda4af;">' + t.n + ' soru</b></div>';
+          }).join('') : '<span style="font-size:11px;color:var(--text-secondary);">Soru havuzuna çözemediğin soruları ekledikçe burada görünür.</span>') + '</div>';
+        box.innerHTML = html;
+      }
+
+      /* ---------- Tahmini sıralama (kaba tahmin, resmî değil) ---------- */
+      var PRO_RANK_TABLES = {
+        TYT: [[120, 50], [115, 700], [110, 3000], [105, 9000], [100, 20000], [95, 37000], [90, 60000], [85, 90000], [80, 130000], [75, 180000], [70, 240000], [65, 310000], [60, 390000], [50, 580000], [40, 820000], [30, 1150000], [20, 1550000], [10, 2000000], [0, 2600000]],
+        AYT: [[80, 30], [75, 600], [70, 3000], [65, 9000], [60, 20000], [55, 35000], [50, 55000], [45, 80000], [40, 110000], [35, 145000], [30, 185000], [25, 230000], [20, 280000], [15, 340000], [10, 410000], [5, 500000], [0, 600000]]
+      };
+      function proNetToRank(type, net) {
+        var t = PRO_RANK_TABLES[type];
+        if (net >= t[0][0]) return t[0][1];
+        for (var i = 0; i < t.length - 1; i++) {
+          var a = t[i], b = t[i + 1];
+          if (net <= a[0] && net >= b[0]) {
+            var f = (a[0] - net) / (a[0] - b[0]);
+            return Math.round(a[1] * Math.pow(b[1] / a[1], f));
+          }
+        }
+        return t[t.length - 1][1];
+      }
+      function proRankToNet(type, rank) {
+        var t = PRO_RANK_TABLES[type];
+        if (rank <= t[0][1]) return t[0][0];
+        for (var i = 0; i < t.length - 1; i++) {
+          var a = t[i], b = t[i + 1];
+          if (rank >= a[1] && rank <= b[1]) {
+            var f = Math.log(rank / a[1]) / Math.log(b[1] / a[1]);
+            return a[0] - f * (a[0] - b[0]);
+          }
+        }
+        return 0;
+      }
+      function proFmtRank(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function proTargetRank() {
+        var digits = String(state.userTarget || '').replace(/\./g, '').match(/\d{2,7}/);
+        return digits ? Number(digits[0]) : null;
+      }
+      function proRecentAvg(type) {
+        var ex = (state.exams || []).filter(function (e) { return e.type === type; }).slice(-3);
+        if (!ex.length) return null;
+        return ex.reduce(function (s, e) { return s + (Number(e.totalNet) || 0); }, 0) / ex.length;
+      }
+
+      function proRenderRankEstimate() {
+        var box = document.getElementById('pro-rank-estimate');
+        if (!box) return;
+        if (!isPro()) {
+          box.innerHTML = proLockHtml('Netlerine göre yaklaşık sıralamanı ve hedefin için kaç net daha gerektiğini gör.', 'Tahmini sıralama Maestro Pro ile açılır.');
+          return;
+        }
+        if (!proRankRevealed) {
+          box.innerHTML = '<p style="font-size:11px;color:var(--text-secondary);line-height:1.5;">Son 3 denemenin ortalamasına göre hesaplanır. Hazır olduğunda bak.</p>' +
+            '<button type="button" data-action="pro-reveal-rank" class="btn-primary" style="font-size:13px;padding:12px;">🔮 Tahmini sıralamamı gör</button>';
+          return;
+        }
+        var target = proTargetRank();
+        var parts = [];
+        ['TYT', 'AYT'].forEach(function (type) {
+          var avg = proRecentAvg(type);
+          if (avg == null) return;
+          var rank = proNetToRank(type, avg);
+          var need = target ? proRankToNet(type, target) : null;
+          var diff = need != null ? need - avg : null;
+          parts.push('<div style="background:#07070a;border:1px solid var(--accent-border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:11px;font-weight:900;color:var(--accent-bright);">' + type + (type === 'AYT' ? ' (Sayısal ölçeği)' : '') + '</span>' +
+            '<span class="tabular" style="font-size:11px;color:var(--text-secondary);">Ort. ' + avg.toFixed(2) + ' net</span></div>' +
+            '<div class="tabular" style="font-size:22px;font-weight:900;color:#fff;">~' + proFmtRank(rank) + '.</div>' +
+            (diff == null ? '' : (diff <= 0
+              ? '<span style="font-size:11px;color:#6ee7b7;font-weight:800;">🎯 Hedefinin (' + proFmtRank(target) + ') içindesin, böyle devam!</span>'
+              : '<span style="font-size:11px;color:#fde68a;font-weight:800;">🎯 Hedefin (' + proFmtRank(target) + ') için yaklaşık <b>+' + diff.toFixed(1) + ' net</b> gerekiyor.</span>')) +
+            '</div>');
+        });
+        box.innerHTML = (parts.length ? parts.join('') : '<div style="font-size:12px;color:var(--text-secondary);">Tahmin için önce en az bir deneme netini gir.</div>') +
+          '<p style="font-size:10px;color:var(--text-muted);line-height:1.5;">Geçmiş yılların yaklaşık dağılımlarına dayanan kaba bir tahmindir; resmî sıralama değildir. Gerçek sıralama puan türüne, OBP\'ye ve o yılın sınavına göre değişir.</p>' +
+          '<button type="button" data-action="pro-hide-rank" class="btn-secondary" style="font-size:11px;padding:8px;">Gizle</button>';
+      }
+
+      /* ---------- Konu takibi ---------- */
+      var PRO_TOPICS = {
+        TYT: {
+          'Türkçe': ['Sözcükte Anlam', 'Cümlede Anlam', 'Paragraf', 'Ses Bilgisi', 'Yazım Kuralları', 'Noktalama İşaretleri', 'Sözcük Türleri', 'Fiiller ve Ekfiil', 'Cümlenin Ögeleri', 'Cümle Türleri', 'Anlatım Bozuklukları'],
+          'Matematik': ['Temel Kavramlar', 'Sayı Basamakları', 'Bölme ve Bölünebilme', 'EBOB-EKOK', 'Rasyonel Sayılar', 'Basit Eşitsizlikler', 'Mutlak Değer', 'Üslü Sayılar', 'Köklü Sayılar', 'Çarpanlara Ayırma', 'Oran-Orantı', 'Denklem Çözme', 'Problemler', 'Kümeler', 'Mantık', 'Fonksiyonlar', 'Polinomlar', 'Permütasyon-Kombinasyon', 'Olasılık', 'Veri ve İstatistik'],
+          'Geometri': ['Doğruda ve Üçgende Açılar', 'Özel Üçgenler', 'Üçgende Alan', 'Benzerlik', 'Çokgenler', 'Dörtgenler', 'Çember ve Daire', 'Katı Cisimler', 'Analitik Geometri'],
+          'Fizik': ['Fizik Bilimine Giriş', 'Madde ve Özellikleri', 'Hareket ve Kuvvet', 'Enerji', 'Isı ve Sıcaklık', 'Elektrostatik', 'Elektrik Akımı', 'Manyetizma', 'Basınç ve Kaldırma Kuvveti', 'Dalgalar', 'Optik'],
+          'Kimya': ['Kimya Bilimi', 'Atom ve Periyodik Sistem', 'Kimyasal Türler Arası Etkileşimler', 'Maddenin Halleri', 'Doğa ve Kimya', 'Kimyanın Temel Kanunları', 'Karışımlar', 'Asitler, Bazlar ve Tuzlar', 'Kimya Her Yerde'],
+          'Biyoloji': ['Canlıların Ortak Özellikleri', 'Canlıların Temel Bileşenleri', 'Hücre', 'Canlıların Sınıflandırılması', 'Hücre Bölünmeleri', 'Kalıtım', 'Ekosistem Ekolojisi'],
+          'Tarih': ['Tarih Bilimi', 'İlk Çağ Uygarlıkları', 'İlk Türk Devletleri', 'İslam Tarihi', 'Türk-İslam Devletleri', 'Osmanlı Kuruluş ve Yükselme', 'Osmanlı Duraklama ve Gerileme', '20. Yüzyıl Başında Osmanlı', 'Kurtuluş Savaşı', 'Atatürk İlke ve İnkılapları'],
+          'Coğrafya': ['Doğa ve İnsan', 'Harita Bilgisi', 'İklim Bilgisi', 'Yer Şekilleri', 'Nüfus ve Yerleşme', 'Ekonomik Faaliyetler', 'Bölgeler', 'Doğal Afetler'],
+          'Felsefe': ['Felsefeye Giriş', 'Bilgi Felsefesi', 'Varlık Felsefesi', 'Ahlak Felsefesi', 'Sanat Felsefesi', 'Din Felsefesi', 'Siyaset Felsefesi', 'Bilim Felsefesi'],
+          'Din Kültürü': ['İnanç', 'İbadet', 'Ahlak ve Değerler', 'Hz. Muhammed', 'Vahiy ve Akıl', 'İslam Düşüncesi']
+        },
+        AYT: {
+          'Matematik': ['Fonksiyonlar', 'Polinomlar', 'İkinci Dereceden Denklemler', 'Eşitsizlikler', 'Parabol', 'Trigonometri', 'Logaritma', 'Diziler', 'Limit ve Süreklilik', 'Türev', 'İntegral', 'Permütasyon-Kombinasyon-Binom', 'Olasılık'],
+          'Geometri': ['Doğrunun Analitiği', 'Çemberin Analitiği', 'Dönüşüm Geometrisi', 'Katı Cisimler'],
+          'Fizik': ['Vektörler', 'Kuvvet, Tork ve Denge', 'Kütle Merkezi', 'Basit Makineler', 'Hareket', 'Newton\'un Hareket Yasaları', 'İş, Güç ve Enerji', 'Atışlar', 'İtme ve Momentum', 'Elektrik ve Manyetizma', 'Çembersel Hareket', 'Basit Harmonik Hareket', 'Dalga Mekaniği', 'Atom Fiziği', 'Modern Fizik'],
+          'Kimya': ['Modern Atom Teorisi', 'Gazlar', 'Sıvı Çözeltiler', 'Tepkimelerde Enerji', 'Tepkime Hızı', 'Kimyasal Denge', 'Asit-Baz Dengesi', 'Çözünürlük Dengesi', 'Elektrokimya', 'Organik Kimya'],
+          'Biyoloji': ['Sinir Sistemi', 'Endokrin Sistem', 'Duyu Organları', 'Destek ve Hareket', 'Sindirim', 'Dolaşım', 'Solunum', 'Boşaltım', 'Üreme', 'Komünite ve Popülasyon', 'Genden Proteine', 'Fotosentez ve Kemosentez', 'Hücresel Solunum', 'Bitki Biyolojisi'],
+          'Edebiyat': ['Anlam Bilgisi', 'Şiir Bilgisi', 'Edebi Sanatlar', 'İslamiyet Öncesi Edebiyat', 'Halk Edebiyatı', 'Divan Edebiyatı', 'Tanzimat', 'Servet-i Fünun', 'Milli Edebiyat', 'Cumhuriyet Dönemi', 'Edebi Akımlar'],
+          'Tarih': ['Tarih ve Zaman', 'Türk Dünyası', 'Osmanlı Siyaseti', 'Değişen Dünya Dengeleri', 'Milli Mücadele', 'Atatürk Dönemi', 'II. Dünya Savaşı', 'Soğuk Savaş', 'Yumuşama Dönemi', 'Küreselleşen Dünya'],
+          'Coğrafya': ['Ekosistemler', 'Nüfus Politikaları', 'Ekonomik Faaliyetler', 'Türkiye Ekonomisi', 'Bölgeler ve Ülkeler', 'Çevre ve Toplum']
+        }
+      };
+      var PRO_TOPIC_STATES = ['', 'calisiyor', 'bitti', 'tekrar'];
+      var PRO_TOPIC_LABELS = { '': ['Başlamadım', 'rgba(255,255,255,0.06)', 'var(--text-muted)'], calisiyor: ['Çalışıyorum', 'rgba(251,191,36,0.16)', '#fde68a'], bitti: ['Bitti ✓', 'rgba(16,185,129,0.18)', '#6ee7b7'], tekrar: ['Tekrar lazım', 'rgba(244,63,94,0.18)', '#fda4af'] };
+
+      function proTopicKey(exam, subj, topic) { return exam + '|' + subj + '|' + topic; }
+      function proSubjectProgress(exam, subj) {
+        var tp = state.topicProgress || {};
+        var list = PRO_TOPICS[exam][subj];
+        var done = list.filter(function (t) { return tp[proTopicKey(exam, subj, t)] === 'bitti'; }).length;
+        return { done: done, total: list.length, pct: Math.round(done / list.length * 100) };
+      }
+      function proExamProgress(exam) {
+        var d = 0, t = 0;
+        Object.keys(PRO_TOPICS[exam]).forEach(function (s) { var p = proSubjectProgress(exam, s); d += p.done; t += p.total; });
+        return { done: d, total: t, pct: t ? Math.round(d / t * 100) : 0 };
+      }
+      function proBar(pct) {
+        return '<div style="height:6px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,var(--accent),var(--accent-bright));border-radius:999px;"></div></div>';
+      }
+
+      function proRenderTopicsSummary() {
+        var box = document.getElementById('pro-topics-summary');
+        if (!box) return;
+        if (!isPro()) {
+          box.innerHTML = '<span style="font-size:11px;color:#fde68a;font-weight:700;">🔒 TYT ve AYT\'nin tüm konularını işaretle, ders ders ne kadarını bitirdiğini gör.</span>';
+          return;
+        }
+        box.innerHTML = ['TYT', 'AYT'].map(function (ex) {
+          var p = proExamProgress(ex);
+          return '<div><div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--text-secondary);margin-bottom:4px;"><span>' + ex + '</span><span class="tabular">' + p.done + ' / ' + p.total + ' konu • %' + p.pct + '</span></div>' + proBar(p.pct) + '</div>';
+        }).join('');
+      }
+
+      function proRenderTopicsSheet() {
+        document.querySelectorAll('.pro-topic-tab').forEach(function (b) {
+          var on = b.getAttribute('data-exam') === proTopicExam;
+          b.style.background = on ? 'var(--accent-mid)' : 'transparent';
+          b.style.color = on ? '#fff' : 'var(--text-secondary)';
+        });
+        var tp = state.topicProgress || {};
+        var subjects = PRO_TOPICS[proTopicExam];
+        document.getElementById('pro-topics-body').innerHTML = Object.keys(subjects).map(function (subj) {
+          var p = proSubjectProgress(proTopicExam, subj);
+          var rows = subjects[subj].map(function (t) {
+            var st = tp[proTopicKey(proTopicExam, subj, t)] || '';
+            var L = PRO_TOPIC_LABELS[st];
+            return '<button type="button" data-action="pro-topic-cycle" data-subj="' + escapeHtml(subj) + '" data-topic="' + escapeHtml(t) + '" class="pro-topic-row">' +
+              '<span>' + escapeHtml(t) + '</span><span class="pro-status" style="background:' + L[1] + ';color:' + L[2] + ';">' + L[0] + '</span></button>';
+          }).join('');
+          return '<details class="glass-card" style="padding:12px;"' + (p.done && p.done < p.total ? ' open' : '') + '>' +
+            '<summary style="list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:6px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:14px;color:#fff;">' + escapeHtml(subj) + '</strong>' +
+              '<span class="tabular" style="font-size:11px;color:var(--text-secondary);font-weight:800;">' + p.done + '/' + p.total + ' • %' + p.pct + '</span></div>' + proBar(p.pct) +
+            '</summary><div style="display:flex;flex-direction:column;gap:5px;margin-top:10px;">' + rows + '</div></details>';
+        }).join('');
+      }
+
+      /* ---------- Akıllı soru havuzu ---------- */
+      function proCanAddQuestion() {
+        return true; /* şimdilik kimseye soru sınırı yok */
+      }
+      function proPoolFilterPass(q) {
+        if (!isPro()) return true;
+        if (proPoolSubject && String(q.subject || '').indexOf(proPoolSubject) === -1) return false;
+        if (proPoolSearch) {
+          var hay = (String(q.topic || '') + ' ' + String(q.text || '') + ' ' + String(q.subject || '')).toLocaleLowerCase('tr');
+          if (hay.indexOf(proPoolSearch.toLocaleLowerCase('tr')) === -1) return false;
+        }
+        return true;
+      }
+      function proRenderHavuzExtras() {
+        var box = document.getElementById('pro-pool-tools');
+        if (!box || !isPro()) return;
+        var n = (state.questions || []).length;
+        if (!isPro()) {
+          box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--text-secondary);">' +
+            '<span class="tabular">Ücretsiz plan: <b style="color:#fff;">' + n + ' / ' + PRO_POOL_FREE_LIMIT + '</b> soru</span>' +
+            '<button type="button" data-action="pro-open" data-pro-reason="Sınırsız soru, arama ve ders/konu filtresi Maestro Pro ile açılır." class="pro-badge" style="cursor:pointer;">✨ Sınırsız + filtre</button></div>';
+          return;
+        }
+        var subjects = [];
+        (state.questions || []).forEach(function (q) {
+          var s = String(q.subject || '').replace(/^(TYT|AYT)\s+/, '');
+          if (s && subjects.indexOf(s) === -1) subjects.push(s);
+        });
+        if (document.activeElement && document.activeElement.id === 'pro-pool-search') return;
+        box.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1.3fr;gap:6px;">' +
+          '<select id="pro-pool-subject" class="input-dark" style="font-size:12px;padding:9px 10px;">' +
+            '<option value="">Tüm dersler</option>' + subjects.map(function (s) { return '<option value="' + escapeHtml(s) + '"' + (s === proPoolSubject ? ' selected' : '') + '>' + escapeHtml(s) + '</option>'; }).join('') +
+          '</select>' +
+          '<input id="pro-pool-search" class="input-dark" style="font-size:12px;padding:9px 10px;" placeholder="🔍 Konu veya soru ara" value="' + escapeHtml(proPoolSearch) + '" />' +
+          '</div><span class="tabular" style="font-size:10px;color:var(--text-muted);">' + n + ' soru • Pro: sınırsız</span>';
+      }
+
+      /* ---------- Seri dondurma ---------- */
+      function proFreezesThisMonth() {
+        var ym = getOffsetDateKey(0).slice(0, 7);
+        return (state.streakFreezes || []).filter(function (k) { return String(k).slice(0, 7) === ym; }).length;
+      }
+      function proRenderFreezeCard() {
+        var box = document.getElementById('pro-freeze-card');
+        if (!box || !isPro()) return;
+        var head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;"><strong style="font-size:13px;color:#fff;">❄️ Seri Dondurma</strong><span class="pro-badge">✨ PRO</span></div>';
+        if (!isPro()) {
+          box.innerHTML = '<div class="glass-card" style="padding:12px;">' + head + proLockHtml('Hasta olduğun ya da çalışamadığın bir günde serin bozulmasın.', 'Seri dondurma Maestro Pro ile açılır.') + '</div>';
+          return;
+        }
+        var left = Math.max(0, PRO_FREEZES_PER_MONTH - proFreezesThisMonth());
+        var freezes = state.streakFreezes || [];
+        var todayK = getOffsetDateKey(0), yK = getOffsetDateKey(-1);
+        var btns = [];
+        [[yK, 'Dünü dondur'], [todayK, 'Bugünü dondur']].forEach(function (p) {
+          var k = p[0];
+          var done = (state.tasks || []).some(function (t) { return countsForStreak(t) && t.dateKey === k; });
+          if (freezes.indexOf(k) !== -1) btns.push('<span class="pro-status" style="background:rgba(125,211,252,0.16);color:#bae6fd;text-align:center;padding:9px;">' + (k === todayK ? 'Bugün' : 'Dün') + ' donduruldu ❄️</span>');
+          else if (!done) btns.push('<button type="button" data-action="pro-freeze-day" data-day="' + k + '" class="btn-secondary" style="font-size:11px;padding:9px;"' + (left ? '' : ' disabled') + '>❄️ ' + p[1] + '</button>');
+        });
+        box.innerHTML = '<div class="glass-card" style="padding:12px;">' + head +
+          '<p style="font-size:11px;color:var(--text-secondary);line-height:1.5;margin-bottom:8px;">Dondurulan gün seride görev yapılmış gibi sayılır. Bu ay kalan hakkın: <b style="color:#fff;">' + left + ' / ' + PRO_FREEZES_PER_MONTH + '</b></p>' +
+          (btns.length ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' + btns.join('') + '</div>' : '<span style="font-size:11px;color:var(--text-muted);">Dün ve bugün görev tamamladın, dondurmaya gerek yok 👏</span>') + '</div>';
+      }
+
+      /* ---------- Aylık karne ve karneyi resim olarak paylaşma ---------- */
+      function proRecordStudyHour(m) {
+        if (!m || !isPro()) return;
+        state.studyHours = state.studyHours || {};
+        var h = new Date().getHours();
+        state.studyHours[h] = (state.studyHours[h] || 0) + m;
+      }
+
+      function proExamMs(e) {
+        /* Tarih "09 Ara" biçiminde, yıl yok: bugünden sonraya düşüyorsa geçen yıl say */
+        if (Number(e.id) > 1e12) return Number(e.id);
+        var p = String(e.date || '').trim().split(/\s+/);
+        var mi = TR_MONTHS.findIndex(function (m) { return m.slice(0, 3) === p[1]; });
+        if (mi < 0) return 0;
+        var now = new Date();
+        var d = new Date(now.getFullYear(), mi, Number(p[0]) || 1, 12);
+        if (d.getTime() > now.getTime() + 86400000) d.setFullYear(d.getFullYear() - 1);
+        return d.getTime();
+      }
+
+      /* from..to: kaç gün önce (29..0 = son 30 gün, 59..30 = önceki 30 gün) */
+      function proPeriod(from, to) {
+        var days = [], keys = {};
+        for (var i = from; i >= to; i--) {
+          var k = getOffsetDateKey(-i);
+          keys[k] = true;
+          days.push({ key: k, mins: (state.studyLog && state.studyLog[k]) || 0, date: parseDateKey(k) });
+        }
+        var tasks = (state.tasks || []).filter(function (t) { return keys[t.dateKey]; });
+        var total = days.reduce(function (s, d) { return s + d.mins; }, 0);
+        var run = 0, longest = 0;
+        days.forEach(function (d) { run = d.mins > 0 ? run + 1 : 0; if (run > longest) longest = run; });
+        return {
+          days: days, tasks: tasks, total: total, longest: longest,
+          done: tasks.filter(function (t) { return t.done; }).length,
+          active: days.filter(function (d) { return d.mins > 0; }).length
+        };
+      }
+
+      function proMonthData() {
+        var P = proPeriod(29, 0), prev = proPeriod(59, 30), days = P.days;
+        var best = days.reduce(function (b, d) { return d.mins > b.mins ? d : b; }, days[0]);
+        var wd = [0, 0, 0, 0, 0, 0, 0], wc = [0, 0, 0, 0, 0, 0, 0];
+        days.forEach(function (d) { wd[d.date.getDay()] += d.mins; wc[d.date.getDay()]++; });
+        var wdAvg = wd.map(function (v, i) { return wc[i] ? v / wc[i] : 0; });
+        var bestWd = -1, worstWd = -1;
+        wdAvg.forEach(function (a, i) {
+          if (a > 0 && (bestWd < 0 || a > wdAvg[bestWd])) bestWd = i;
+          if (worstWd < 0 || a < wdAvg[worstWd]) worstWd = i;
+        });
+        var hours = state.studyHours || {}, bestH = null, bestHv = 0;
+        Object.keys(hours).forEach(function (h) { if (hours[h] > bestHv) { bestHv = hours[h]; bestH = Number(h); } });
+        var branches = {};
+        P.tasks.forEach(function (t) {
+          var b = t.branch || 'Genel';
+          branches[b] = branches[b] || { done: 0, total: 0 };
+          branches[b].total++;
+          if (t.done) branches[b].done++;
+        });
+        var weeks = [[29, 21], [20, 14], [13, 7], [6, 0]].map(function (r) { var w = proPeriod(r[0], r[1]); return { avg: w.total / w.days.length, total: w.total, from: w.days[0].date, to: w.days[w.days.length - 1].date }; });
+        var startMs = days[0].date.getTime() - 43200000;
+        var nets = ['TYT', 'AYT'].map(function (type) {
+          var list = (state.exams || []).filter(function (e) { return e.type === type && proExamMs(e) >= startMs; })
+            .sort(function (a, b) { return proExamMs(a) - proExamMs(b); });
+          if (!list.length) return { type: type, n: 0 };
+          var vals = list.map(function (e) { return Number(e.totalNet) || 0; });
+          return { type: type, n: vals.length, first: vals[0], last: vals[vals.length - 1], max: Math.max.apply(null, vals), avg: vals.reduce(function (a, b) { return a + b; }, 0) / vals.length };
+        });
+        var hasTasks = P.tasks.length > 0;
+        var timeRatio = Math.min(P.total / (30 * 180), 1);
+        var parts = hasTasks
+          ? [['Görev tamamlama', Math.round(P.done / P.tasks.length * 40), 40], ['Çalışma süresi', Math.round(timeRatio * 35), 35], ['Düzen (aktif gün)', Math.round(P.active / 30 * 25), 25]]
+          : [['Çalışma süresi', Math.round(timeRatio * 60), 60], ['Düzen (aktif gün)', Math.round(P.active / 30 * 40), 40]];
+        var score = parts.reduce(function (s, p) { return s + p[1]; }, 0);
+        return {
+          days: days, total: P.total, prev: prev, hasPrev: prev.total > 0 || prev.tasks.length > 0, best: best, wdAvg: wdAvg, bestWd: bestWd, worstWd: worstWd,
+          bestH: bestH, branches: branches, weeks: weeks, nets: nets, tasks: P.tasks.length, done: P.done, active: P.active, longest: P.longest,
+          parts: parts, score: score, grade: score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'E'
+        };
+      }
+
+      function proDelta(diff, text) {
+        if (!diff) return '<span style="color:var(--text-muted);">aynı</span>';
+        return '<span style="color:' + (diff > 0 ? '#6ee7b7' : '#fca5a5') + ';">' + (diff > 0 ? '▲ ' : '▼ ') + text + '</span>';
+      }
+
+      function proMonthTips(D) {
+        var tips = [];
+        var bKeys = Object.keys(D.branches).filter(function (b) { return D.branches[b].total >= 2; });
+        bKeys.sort(function (a, b) { return D.branches[a].done / D.branches[a].total - D.branches[b].done / D.branches[b].total; });
+        if (!D.total && !D.tasks) return ['Henüz yeterli veri yok. Görev ekleyip sayaçla çalıştıkça öneriler burada çıkar.'];
+        if (bKeys.length && D.branches[bKeys[0]].done / D.branches[bKeys[0]].total < 0.7) {
+          var w = D.branches[bKeys[0]];
+          tips.push('<b>' + escapeHtml(bKeys[0]) + '</b> görevlerinin ' + w.total + ' tanesinden ' + w.done + ' tanesi bitti. Bu derse daha kısa, daha net görevler ekle.');
+        }
+        if (D.active < 30 && D.active > 0 && D.worstWd >= 0 && D.bestWd >= 0 && D.wdAvg[D.worstWd] < D.wdAvg[D.bestWd] * 0.6) {
+          tips.push('En az çalıştığın gün <b>' + TR_WEEKDAYS[D.worstWd] + '</b> (ort. ' + formatMinutesLong(D.wdAvg[D.worstWd]) + '). O güne kısa bir tekrar koy.');
+        }
+        D.nets.forEach(function (n) {
+          if (n.n >= 2 && n.last < n.first) tips.push('<b>' + n.type + '</b> netin bu ay ' + (n.first - n.last).toFixed(2) + ' düştü. Son denemenin yanlışlarını soru havuzuna ekle.');
+          if (!n.n) tips.push('Bu ay <b>' + n.type + '</b> denemesi girmedin. Bir deneme çözüp netini kaydet.');
+        });
+        if (D.active > 0) {
+          var goal = Math.max(30, Math.ceil(D.total / 30 * 1.1 / 5) * 5);
+          tips.push('Önümüzdeki ay hedefin: günde ortalama <b>' + formatMinutesLong(goal) + '</b>.');
+        }
+        return tips.slice(0, 4);
+      }
+
+      function proRenderMonthlyKarne() {
+        var D = proMonthData();
+        var name = state.userName || 'Öğrenci';
+        var H = function (t) { return '<span style="font-size:10px;font-weight:900;color:var(--text-secondary);letter-spacing:0.04em;">' + t + '</span>'; };
+        var box = function (inner) { return '<div style="background:rgba(0,0,0,0.35);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:9px;">' + inner + '</div>'; };
+        var fmtDay = function (d) { return d.getDate() + ' ' + TR_MONTHS[d.getMonth()].slice(0, 3); };
+        var range = D.days[0].date.getDate() + ' ' + TR_MONTHS[D.days[0].date.getMonth()] + ' – ' + D.days[29].date.getDate() + ' ' + TR_MONTHS[D.days[29].date.getMonth()];
+
+        /* Skor ve nasıl hesaplandığı */
+        var scoreBox = box('<div style="display:flex;align-items:center;gap:14px;">' +
+          '<div style="width:74px;height:74px;flex-shrink:0;border-radius:50%;background:conic-gradient(var(--accent-bright) ' + D.score + '%,rgba(255,255,255,0.1) 0);display:flex;align-items:center;justify-content:center;">' +
+            '<div style="width:60px;height:60px;border-radius:50%;background:#0c0c10;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;"><strong style="font-size:22px;color:#fff;">' + D.grade + '</strong><span class="tabular" style="font-size:10px;color:var(--text-secondary);">' + D.score + '/100</span></div></div>' +
+          '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;">' + D.parts.map(function (p) {
+            return '<div style="font-size:11px;color:#e4e4e7;"><div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span>' + p[0] + '</span><b class="tabular">' + p[1] + '/' + p[2] + '</b></div>' + proBar(Math.round(p[1] / p[2] * 100)) + '</div>';
+          }).join('') + '</div></div>');
+
+        /* Önceki 30 günle karşılaştırma */
+        var row = function (label, now, was, diff, dText) {
+          return '<div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:6px;font-size:11px;align-items:center;color:var(--text-secondary);"><span>' + label + '</span><b class="tabular" style="color:#fff;">' + now + '</b><span class="tabular">' + was + '</span><b class="tabular" style="text-align:right;">' + proDelta(diff, dText) + '</b></div>';
+        };
+        var p = D.prev, dT = Math.round(D.total - p.total), dD = D.done - p.done, dA = D.active - p.active;
+        var compare = box(H('ÖNCEKİ 30 GÜNE GÖRE') + (D.hasPrev
+          ? '<div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:6px;font-size:9px;font-weight:800;color:var(--text-muted);"><span></span><span>BU AY</span><span>ÖNCEKİ</span><span style="text-align:right;">FARK</span></div>' +
+            row('Süre', formatMinutesLong(D.total), formatMinutesLong(p.total), dT, formatMinutesLong(Math.abs(dT))) +
+            row('Biten görev', D.done, p.done, dD, Math.abs(dD)) +
+            row('Aktif gün', D.active, p.active, dA, Math.abs(dA))
+          : '<span style="font-size:11px;color:var(--text-secondary);">Önceki 30 güne ait kayıt yok. Karşılaştırma gelecek ay burada görünecek.</span>'));
+
+        /* Çalışma takvimi */
+        var lvl = function (m) { return m <= 0 ? 0 : m < 60 ? 0.3 : m < 120 ? 0.5 : m < 180 ? 0.75 : 1; };
+        var cell = function (o, inner, title) {
+          return '<div' + (title ? ' title="' + title + '"' : '') + ' style="position:relative;height:30px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;">' +
+            (o ? '<i style="position:absolute;inset:0;background:var(--accent-mid);opacity:' + o + ';"></i>' : '') + '<span class="tabular" style="position:relative;font-size:10px;font-weight:800;color:' + (o ? '#fff' : 'var(--text-muted)') + ';">' + inner + '</span></div>';
+        };
+        var pad = (D.days[0].date.getDay() + 6) % 7, cells = '';
+        for (var e = 0; e < pad; e++) cells += '<span></span>';
+        cells += D.days.map(function (d) { return cell(lvl(d.mins), d.date.getDate(), fmtDay(d.date) + ': ' + formatMinutesLong(d.mins)); }).join('');
+        var heat = box(H('ÇALIŞMA TAKVİMİ') +
+          '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;">' +
+            [1, 2, 3, 4, 5, 6, 0].map(function (i) { return '<span style="text-align:center;font-size:9px;font-weight:800;color:var(--text-muted);">' + TR_WEEKDAYS_SHORT[i] + '</span>'; }).join('') + cells + '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:flex-end;gap:5px;font-size:9px;color:var(--text-muted);"><span>0</span>' + [0.3, 0.5, 0.75, 1].map(function (o) { return '<i style="width:12px;height:12px;border-radius:3px;background:var(--accent-mid);opacity:' + o + ';"></i>'; }).join('') + '<span>3 sa+</span></div>');
+
+        /* Haftaların gidişi: günlük ortalama */
+        var wMax = Math.max.apply(null, D.weeks.map(function (w) { return w.avg; })) || 1;
+        var weeks = box(H('HAFTA HAFTA GÜNLÜK ORTALAMA') + D.weeks.map(function (w) {
+          return '<div style="display:grid;grid-template-columns:92px 1fr 68px;gap:8px;align-items:center;font-size:11px;color:#e4e4e7;"><span class="tabular">' + fmtDay(w.from) + ' – ' + fmtDay(w.to) + '</span>' + proBar(Math.round(w.avg / wMax * 100)) + '<b class="tabular" style="text-align:right;white-space:nowrap;">' + formatMinutesLong(w.avg) + '</b></div>';
+        }).join(''));
+
+        /* Dersler: biten / planlanan */
+        var bKeys = Object.keys(D.branches).sort(function (a, b) { return D.branches[b].total - D.branches[a].total; });
+        var branches = box(H('DERSLER • BİTEN / PLANLANAN') + (bKeys.length ? bKeys.map(function (b) {
+          var v = D.branches[b], pc = Math.round(v.done / v.total * 100);
+          return '<div style="display:grid;grid-template-columns:78px 1fr 72px;gap:8px;align-items:center;font-size:11px;color:#e4e4e7;"><span>' + escapeHtml(b) + '</span>' + proBar(pc) + '<b class="tabular" style="text-align:right;white-space:nowrap;">' + v.done + '/' + v.total + ' • %' + pc + '</b></div>';
+        }).join('') : '<span style="font-size:11px;color:var(--text-secondary);">Bu ay görev eklenmemiş.</span>'));
+
+        /* Denemeler */
+        var nets = box(H('BU AYKİ DENEMELER') + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + D.nets.map(function (n) {
+          var diff = n.n ? n.last - n.first : 0;
+          return '<div style="background:rgba(255,255,255,0.05);border-radius:11px;padding:10px;font-size:11px;color:var(--text-secondary);line-height:1.6;"><b style="color:#fff;">' + n.type + '</b> • ' + n.n + ' deneme' +
+            (n.n ? '<strong class="tabular" style="display:block;font-size:18px;color:#fff;">' + n.last.toFixed(2) + '</strong>' + (n.n > 1 ? '<b>' + proDelta(diff, Math.abs(diff).toFixed(2) + ' net') + '</b><br>' : '') + 'En yüksek ' + n.max.toFixed(2) + '<br>Ortalama ' + n.avg.toFixed(2) : '<br>Kayıt yok') + '</div>';
+        }).join('') + '</div>');
+
+        var fact = function (l, v) { return '<div style="display:flex;justify-content:space-between;gap:10px;"><span>' + l + '</span><strong style="color:#fff;text-align:right;">' + v + '</strong></div>'; };
+        var facts = box(H('ÖNE ÇIKANLAR') + '<div style="font-size:11px;color:var(--text-secondary);display:flex;flex-direction:column;gap:6px;">' +
+          fact('En iyi gün', D.best.mins ? fmtDay(D.best.date) + ' (' + formatMinutesLong(D.best.mins) + ')' : '—') +
+          fact('En verimli gün', D.bestWd >= 0 ? TR_WEEKDAYS[D.bestWd] + ' (ort. ' + formatMinutesLong(D.wdAvg[D.bestWd]) + ')' : '—') +
+          fact('En çok çalıştığın saat (genel)', D.bestH != null ? String(D.bestH).padStart(2, '0') + ':00 – ' + String((D.bestH + 1) % 24).padStart(2, '0') + ':00' : 'veri toplanıyor') +
+          fact('Aralıksız en uzun çalışma', D.longest + ' gün') + '</div>');
+
+        var tips = box(H('GELECEK AY İÇİN ÖNERİLER') + proMonthTips(D).map(function (t) { return '<div style="display:flex;gap:8px;font-size:12px;color:#e4e4e7;line-height:1.45;"><span style="color:var(--accent-bright);">•</span><span>' + t + '</span></div>'; }).join(''));
+
+        document.getElementById('karne-title').textContent = 'Aylık Başarı Karnesi';
+        document.getElementById('karne-body').innerHTML =
+          '<div><span style="font-size:16px;font-weight:900;display:block;">' + escapeHtml(name) + '</span><span style="font-size:11px;color:var(--text-secondary);">' + escapeHtml(range) + '</span></div>' +
+          scoreBox +
+          '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">' + karneStatBox('Toplam', formatMinutesLong(D.total)) + karneStatBox('Günlük Ort.', formatMinutesLong(D.total / 30)) + karneStatBox('Aktif Gün', D.active + ' / 30') + '</div>' +
+          compare + heat + weeks + branches + nets + facts + tips;
+        karneSummaryText = 'Maestro Aylık Karnem (' + range + ') • Not: ' + D.grade + ' (' + D.score + '/100) | Toplam: ' + formatMinutesLong(D.total) + ' | Ort: ' + formatMinutesLong(D.total / 30) + '/gün | Aktif gün: ' + D.active + '/30 | Görev: ' + D.done + '/' + D.tasks +
+          D.nets.filter(function (n) { return n.n; }).map(function (n) { return ' | ' + n.type + ': ' + n.last.toFixed(2); }).join('');
+        document.getElementById('karne-choice').classList.add('hidden');
+        document.getElementById('karne-result').classList.remove('hidden');
+        document.getElementById('modal-karne').scrollTop = 0;
+      }
+
+      function proKarneImageData() {
+        var mode = proKarneMode;
+        var M = mode === 'monthly' ? proMonthData() : null;
+        var n = mode === 'monthly' ? 30 : (mode === 'weekly' ? 7 : 1);
+        var bars = [];
+        for (var i = n - 1; i >= 0; i--) { var k = getOffsetDateKey(-i); bars.push((state.studyLog && state.studyLog[k]) || 0); }
+        var keys = []; for (var j = n - 1; j >= 0; j--) keys.push(getOffsetDateKey(-j));
+        var tasks = (state.tasks || []).filter(function (t) { return keys.indexOf(t.dateKey) !== -1; });
+        var done = tasks.filter(function (t) { return t.done; }).length;
+        var total = bars.reduce(function (a, b) { return a + b; }, 0);
+        return {
+          title: mode === 'monthly' ? 'AYLIK KARNE' : (mode === 'weekly' ? 'HAFTALIK KARNE' : 'GÜNLÜK KARNE'),
+          stats: [['Çalışma', formatMinutesLong(total)], ['Görev', done + ' / ' + tasks.length], M ? ['Not', M.grade + ' • ' + M.score] : ['Seri', (state.personalStreak || 0) + ' Gün']],
+          extra: M ? 'Aktif gün: ' + M.active + '/30   •   En uzun aralıksız: ' + M.longest + ' gün' : '',
+          bars: n > 1 ? bars : [], nets: 'Son TYT: ' + latestNet('TYT') + '   •   Son AYT: ' + latestNet('AYT')
+        };
+      }
+
+      async function proShareKarneImage() {
+        var D = proKarneImageData();
+        var css = getComputedStyle(document.documentElement);
+        var accent = (css.getPropertyValue('--accent-mid') || '#ef4444').trim();
+        var bright = (css.getPropertyValue('--accent-bright') || '#f87171').trim();
+        var W = 1080, H = 1350, c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var x = c.getContext('2d');
+        var g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b0b10'); g.addColorStop(1, '#000');
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        x.fillStyle = accent; x.globalAlpha = 0.18; x.beginPath(); x.arc(W * 0.85, 140, 320, 0, 6.283); x.fill(); x.globalAlpha = 1;
+        x.fillStyle = bright; x.font = '900 34px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText('MAESTRO • YKS', 80, 120);
+        x.fillStyle = '#fff'; x.font = '900 76px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText(D.title, 80, 210);
+        x.fillStyle = '#d4d4d8'; x.font = '700 40px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText(state.userName || 'Öğrenci', 80, 280);
+        D.stats.forEach(function (s, i) {
+          var bx = 80 + i * 315, by = 340;
+          x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(bx, by, 290, 190);
+          x.fillStyle = '#a1a1aa'; x.font = '800 30px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText(s[0].toUpperCase(), bx + 26, by + 60);
+          x.fillStyle = '#fff'; x.font = '900 48px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText(s[1], bx + 26, by + 140, 250);
+        });
+        if (D.bars.length) {
+          var top = 620, h = 420, left = 80, width = W - 160, mx = Math.max.apply(null, D.bars) || 1, gap = D.bars.length > 10 ? 6 : 24;
+          var bw = (width - gap * (D.bars.length - 1)) / D.bars.length;
+          x.fillStyle = '#a1a1aa'; x.font = '800 30px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText('GÜNLÜK ÇALIŞMA SÜRESİ', left, top - 20);
+          D.bars.forEach(function (v, i) {
+            var bh = v ? Math.max(8, v / mx * h) : 6;
+            x.fillStyle = v ? accent : 'rgba(255,255,255,0.1)';
+            x.fillRect(left + i * (bw + gap), top + h - bh + 20, bw, bh);
+          });
+        }
+        x.fillStyle = '#e4e4e7'; x.font = '800 38px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText(D.nets, 80, 1140);
+        if (D.extra) { x.fillStyle = '#d4d4d8'; x.font = '700 34px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText(D.extra, 80, 1198); }
+        x.fillStyle = '#71717a'; x.font = '700 28px -apple-system, Segoe UI, Roboto, sans-serif'; x.fillText('efebascetin.github.io/maestro', 80, 1260);
+        var blob = await new Promise(function (r) { c.toBlob(r, 'image/png'); });
+        if (!blob) { showToast('Resim oluşturulamadı.'); return; }
+        var file = new File([blob], 'maestro-karne.png', { type: 'image/png' });
+        try {
+          if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Maestro Karnem' }); return; }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'maestro-karne.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        showToast('Karne resmi indirildi 🖼');
+      }
+
+      /* ---------- Birden fazla oda ---------- */
+      var proRoomsLoadedAt = 0;
+      async function proLoadMyRooms(force) {
+        if (!sb || !currentUser) return [];
+        if (!force && Date.now() - proRoomsLoadedAt < 15000 && state.myRooms) return state.myRooms;
+        try {
+          var m = await sb.from('room_members').select('room_id').eq('user_id', currentUser.id);
+          var ids = (m.data || []).map(function (r) { return r.room_id; });
+          var rooms = [];
+          if (ids.length) {
+            var r = await sb.from('study_rooms').select('id, name, code').in('id', ids);
+            rooms = r.data || [];
+          }
+          state.myRooms = rooms;
+          proRoomsLoadedAt = Date.now();
+          saveState();
+          return rooms;
+        } catch (e) { return state.myRooms || []; }
+      }
+
+      function proRenderRooms() {
+        var card = document.getElementById('pro-rooms-card');
+        if (!card || !isPro()) return;
+        if (sb && currentUser && Date.now() - proRoomsLoadedAt > 15000) {
+          proRoomsLoadedAt = Date.now();
+          proLoadMyRooms(true).then(function () { proRenderRoomsNow(); });
+        }
+        proRenderRoomsNow();
+      }
+      function proRenderRoomsNow() {
+        var card = document.getElementById('pro-rooms-card');
+        if (!card || !isPro()) return;
+        var rooms = (state.myRooms || []).slice();
+        if (state.roomId && !rooms.some(function (r) { return r.id === state.roomId; })) rooms.unshift({ id: state.roomId, name: state.roomName, code: state.roomCode });
+        if (!rooms.length) { card.classList.add('hidden'); return; }
+        card.classList.remove('hidden');
+        var head = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:10px;font-weight:900;letter-spacing:0.07em;color:var(--accent-bright);">ODALARIM (' + rooms.length + (isPro() ? ' / ' + PRO_ROOM_LIMIT : ' / 1') + ')</span>' +
+          (isPro() ? '<span class="pro-badge">✨ PRO</span>' : '<button type="button" data-action="pro-open" data-pro-reason="Aynı anda ' + PRO_ROOM_LIMIT + ' odaya kadar katılmak Maestro Pro ile açılır." class="pro-badge" style="cursor:pointer;">✨ Çoklu oda</button>') + '</div>';
+        card.innerHTML = head + rooms.map(function (r) {
+          var on = r.id === state.roomId;
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:' + (on ? 'var(--accent-soft)' : 'rgba(255,255,255,0.04)') + ';border:1px solid ' + (on ? 'var(--accent-border)' : 'rgba(255,255,255,0.06)') + ';">' +
+            '<div style="min-width:0;"><strong style="font-size:12px;color:#fff;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(r.name || 'Oda') + '</strong>' +
+            '<span class="tabular" style="font-size:10px;color:var(--text-secondary);">Kod: ' + escapeHtml(r.code || '—') + (on ? ' • şu an buradasın' : '') + '</span></div>' +
+            '<div style="display:flex;gap:6px;flex-shrink:0;">' +
+              (on ? '' : '<button type="button" data-action="pro-switch-room" data-room-id="' + escapeHtml(r.id) + '" class="btn-primary" style="font-size:11px;padding:6px 10px;">Geç →</button>') +
+              '<button type="button" data-action="pro-leave-room" data-room-id="' + escapeHtml(r.id) + '" style="font-size:11px;font-weight:800;color:#fca5a5;padding:6px 8px;">Ayrıl</button>' +
+            '</div></div>';
+        }).join('');
+      }
+
+      async function proSwitchRoom(roomId) {
+        var r = (state.myRooms || []).find(function (x) { return x.id === roomId; });
+        if (!r) return;
+        state.roomId = r.id; state.roomName = r.name || ''; state.roomCode = r.code || '';
+        roomMessages = [];
+        saveState();
+        await loadRoomDataFromCloud(state.roomId);
+        subscribeToRoomRealtime(state.roomId);
+        renderOda();
+        showToast((r.name || 'Oda') + ' odasına geçtin');
+      }
+
+      async function proLeaveRoom(roomId, silent) {
+        if (!sb || !currentUser) return false;
+        var r = (state.myRooms || []).find(function (x) { return x.id === roomId; }) || { name: state.roomName };
+        if (!silent && !(await appConfirm('"' + (r.name || 'Oda') + '" odasından ayrılmak istiyor musun? Odadaki soruların ve çözümlerin yerinde kalır.', 'Ayrıl'))) return false;
+        var del = await sb.from('room_members').delete().eq('room_id', roomId).eq('user_id', currentUser.id);
+        if (del.error) { showToast('Odadan ayrılınamadı, tekrar dene.'); return false; }
+        state.myRooms = (state.myRooms || []).filter(function (x) { return x.id !== roomId; });
+        if (state.roomId === roomId) {
+          if (roomChannel) { sb.removeChannel(roomChannel); roomChannel = null; }
+          state.roomId = null; state.roomName = ''; state.roomCode = ''; state.roomMembers = []; state.roomQuestions = [];
+          var next = state.myRooms[0];
+          saveState();
+          if (next) { await proSwitchRoom(next.id); return true; }
+        }
+        saveState();
+        renderOda();
+        if (!silent) showToast('Odadan ayrıldın');
+        return true;
+      }
+
+      /* Yeni oda kurmadan/katılmadan önce: ücretsiz planda tek oda, Pro'da en fazla PRO_ROOM_LIMIT */
+      async function proRoomGate() {
+        if (!sb || !currentUser || !isPro()) return true;
+        if (roomTimerRunning) { showToast('Önce oda sayacını durdur, sonra başka odaya geç.'); return false; }
+        var rooms = await proLoadMyRooms(true);
+        if (rooms.length >= PRO_ROOM_LIMIT) { showToast('En fazla ' + PRO_ROOM_LIMIT + ' odada olabilirsin. Önce bir odadan ayrıl.'); return false; }
+        return true;
+      }
+
+      /* ---------- Analiz sekmesi ---------- */
+      function proRenderAnaliz() {
+        if (!isPro()) return;
+        proRenderSubjectAnalysis();
+        proRenderRankEstimate();
+        proRenderTopicsSummary();
+      }
+
+      /* ---------- Pro tıklamaları ---------- */
+      document.body.addEventListener('input', function (e) {
+        if (e.target && e.target.id === 'pro-pool-search') { proPoolSearch = e.target.value.trim(); renderHavuz(); }
+      });
+      document.body.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 'pro-pool-subject') { proPoolSubject = e.target.value; renderHavuz(); }
+      });
+      document.body.addEventListener('click', async function (e) {
+        var target = e.target.closest('[data-action]');
+        if (!target) return;
+        var action = target.getAttribute('data-action');
+        if (action === 'pro-open') {
+          proOpen(target.getAttribute('data-pro-reason') || '');
+        } else if (action === 'pro-reveal-rank') {
+          proRankRevealed = true; proRenderRankEstimate();
+        } else if (action === 'pro-hide-rank') {
+          proRankRevealed = false; proRenderRankEstimate();
+        } else if (action === 'pro-open-topics') {
+          if (!isPro()) { proOpen('Konu takibi Maestro Pro ile açılır.'); return; }
+          proRenderTopicsSheet();
+          document.getElementById('sheet-topics').classList.remove('hidden');
+        } else if (action === 'pro-topic-tab') {
+          proTopicExam = target.getAttribute('data-exam') || 'TYT';
+          proRenderTopicsSheet();
+        } else if (action === 'pro-topic-cycle') {
+          var key = proTopicKey(proTopicExam, target.getAttribute('data-subj'), target.getAttribute('data-topic'));
+          state.topicProgress = state.topicProgress || {};
+          var cur = state.topicProgress[key] || '';
+          var nxt = PRO_TOPIC_STATES[(PRO_TOPIC_STATES.indexOf(cur) + 1) % PRO_TOPIC_STATES.length];
+          if (nxt) state.topicProgress[key] = nxt; else delete state.topicProgress[key];
+          saveState();
+          var L = PRO_TOPIC_LABELS[nxt];
+          var pill = target.querySelector('.pro-status');
+          if (pill) { pill.textContent = L[0]; pill.style.background = L[1]; pill.style.color = L[2]; }
+          var det = target.closest('details');
+          if (det) {
+            var p = proSubjectProgress(proTopicExam, target.getAttribute('data-subj'));
+            var sum = det.querySelector('summary');
+            sum.querySelector('.tabular').textContent = p.done + '/' + p.total + ' • %' + p.pct;
+            sum.lastElementChild.firstElementChild.style.width = p.pct + '%';
+          }
+          proRenderTopicsSummary();
+        } else if (action === 'pro-freeze-day') {
+          if (!isPro()) { proOpen('Seri dondurma Maestro Pro ile açılır.'); return; }
+          if (proFreezesThisMonth() >= PRO_FREEZES_PER_MONTH) { showToast('Bu ayki dondurma hakların bitti.'); return; }
+          var dk = target.getAttribute('data-day');
+          if (!(await appConfirm((dk === getOffsetDateKey(0) ? 'Bugün' : 'Dün') + ' dondurulsun mu? Bu ay kalan ' + (PRO_FREEZES_PER_MONTH - proFreezesThisMonth()) + ' hakkından biri kullanılır.', 'Dondur'))) return;
+          state.streakFreezes = (state.streakFreezes || []).concat([dk]);
+          refreshPersonalStreak();
+          saveState();
+          renderHeader();
+          proRenderFreezeCard();
+          if (typeof renderRankModal === 'function') renderRankModal();
+          showToast('❄️ Gün donduruldu, serin korunuyor');
+        } else if (action === 'pro-pick-frame') {
+          if (!isPro()) { proOpen('Profil çerçeveleri Maestro Pro ile açılır.'); return; }
+          state.avatarFrame = target.getAttribute('data-frame') || '';
+          saveState();
+          proRenderHeaderBadge();
+        } else if (action === 'pro-share-karne') {
+          if (!isPro()) { proOpen('Karneyi resim olarak paylaşmak Maestro Pro ile açılır.'); return; }
+          proShareKarneImage();
+        } else if (action === 'pro-switch-room') {
+          if (!isPro()) { proOpen('Odalar arasında geçiş yapmak Maestro Pro ile açılır.'); return; }
+          if (roomTimerRunning) { showToast('Önce oda sayacını durdur, sonra başka odaya geç.'); return; }
+          proSwitchRoom(target.getAttribute('data-room-id'));
+        } else if (action === 'pro-leave-room') {
+          proLeaveRoom(target.getAttribute('data-room-id'), false);
+        }
+      });
+
       /* =========================================================
          9. BOOTSTRAP APPLICATION
          ========================================================= */
       loadState();
+      proApplyVisibility();
       applyTheme(state.theme || 'red');
       renderHeader();
       renderBugun();
