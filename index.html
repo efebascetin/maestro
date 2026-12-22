@@ -1529,6 +1529,7 @@
         </div>
       </div>
       <button type="button" id="btn-delete-account" data-action="delete-account" class="hidden" style="align-self:flex-end;font-size:11px;font-weight:800;color:#f87171;padding:2px 4px;margin-top:-4px;">🗑 Hesabımı Sil</button>
+      <button type="button" id="btn-blocked-list" data-action="open-blocked" class="hidden" style="align-self:flex-end;font-size:11px;font-weight:800;color:var(--text-secondary);padding:2px 4px;margin-top:-6px;">🚫 Engellenen kişiler</button>
 
       <button type="button" data-action="save-profile" class="btn-primary" style="width:100%;">
         Kaydet ✓
@@ -1733,6 +1734,44 @@
         <button type="button" data-action="exit-cancel" class="btn-secondary" style="padding:11px;border-radius:13px;font-size:13px;">Hayır</button>
         <button type="button" data-action="exit-confirm" class="btn-primary" style="padding:11px;border-radius:13px;font-size:13px;">Evet, çık</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Şikâyet et / engelle -->
+  <div id="modal-ugc" class="modal-backdrop hidden" style="z-index:110;">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <h3 id="ugc-title" style="font-size:16px;font-weight:900;color:#fff;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;"></h3>
+        <button type="button" data-action="close-modal" data-target="modal-ugc" aria-label="Kapat" style="width:32px;height:32px;flex-shrink:0;border-radius:999px;background:rgba(255,255,255,0.08);font-weight:800;">✕</button>
+      </div>
+      <div id="ugc-step-menu" style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" data-action="ugc-report-open" class="btn-secondary" style="width:100%;padding:13px;font-size:13px;text-align:left;">🚩 <span id="ugc-report-label"></span></button>
+        <button type="button" data-action="ugc-block" class="btn-secondary" style="width:100%;padding:13px;font-size:13px;text-align:left;color:#fca5a5;">🚫 Kişiyi engelle</button>
+      </div>
+      <div id="ugc-step-report" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <label for="ugc-reason" style="font-size:12px;color:var(--text-secondary);">Şikâyet nedeni</label>
+        <select id="ugc-reason" class="input-dark">
+          <option>Hakaret veya zorbalık</option>
+          <option>Cinsel ya da uygunsuz içerik</option>
+          <option>Şiddet veya tehdit</option>
+          <option>Kişisel bilgi paylaşımı</option>
+          <option>Spam ya da reklam</option>
+          <option>Diğer</option>
+        </select>
+        <textarea id="ugc-details" rows="3" maxlength="500" class="input-dark" placeholder="Eklemek istediğin bir şey (isteğe bağlı)"></textarea>
+        <button type="button" data-action="ugc-report-send" id="ugc-report-send" class="btn-primary" style="width:100%;">Şikâyeti Gönder</button>
+        <p style="font-size:11px;color:var(--text-secondary);line-height:1.45;margin:0;">Şikâyetini yalnızca Maestro ekibi görür, karşı tarafa bildirilmez.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-blocked" class="modal-backdrop hidden" style="z-index:110;">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <h3 style="font-size:16px;font-weight:900;color:#fff;margin:0;">Engellenen kişiler</h3>
+        <button type="button" data-action="close-modal" data-target="modal-blocked" aria-label="Kapat" style="width:32px;height:32px;border-radius:999px;background:rgba(255,255,255,0.08);font-weight:800;">✕</button>
+      </div>
+      <div id="blocked-list" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
 
@@ -2651,12 +2690,14 @@
           if (signOutBtn) signOutBtn.classList.remove('hidden');
           var delBtnA = document.getElementById('btn-delete-account');
           if (delBtnA) delBtnA.classList.toggle('hidden', !!currentUser.is_anonymous);
+          document.getElementById('btn-blocked-list').classList.remove('hidden');
           if (cloudBadge) cloudBadge.textContent = state.roomId ? 'Canlı Bağlı' : 'Bulut Hazır';
         } else {
           if (statusEl) statusEl.textContent = 'Çevrimdışı / Giriş Yapılmadı';
           if (signOutBtn) signOutBtn.classList.add('hidden');
           var delBtnB = document.getElementById('btn-delete-account');
           if (delBtnB) delBtnB.classList.add('hidden');
+          document.getElementById('btn-blocked-list').classList.add('hidden');
           if (cloudBadge) cloudBadge.textContent = 'Giriş Gerekli';
         }
       }
@@ -2693,6 +2734,7 @@
       /* Arkadaşlar (yalnızca kabul edilmiş istekler) + bana gelen bekleyen istekler */
       async function loadFriendsFromCloud() {
         if (!sb || !currentUser) return;
+        loadSafetyFromCloud();
         try {
           var res = await sb
             .from('friendships')
@@ -2744,16 +2786,119 @@
         } catch (e) {}
       }
 
+      /* =========================================================
+         ŞİKÂYET ET / ENGELLE / TOPLULUK KURALLARI
+         ========================================================= */
+      var ugcTarget = null;
+      function isBlockedUser(uid) {
+        return !!uid && (state.blockedUsers || []).some(function (b) { return b.id === uid; });
+      }
+      function isReported(kind, id) {
+        return (state.reportedContent || []).indexOf(kind + ':' + id) !== -1;
+      }
+      function isHiddenContent(kind, id, uid) {
+        return isBlockedUser(uid) || isReported(kind, id);
+      }
+      function ugcMenuBtn(kind, id, uid, name, style) {
+        if (!currentUser || !uid || uid === currentUser.id) return '';
+        return '<button type="button" data-action="ugc-menu" data-kind="' + kind + '" data-id="' + escapeHtml(String(id)) + '" data-uid="' + escapeHtml(uid) + '" data-name="' + escapeHtml(name || 'Kullanıcı') + '" title="Şikâyet et veya engelle" aria-label="Şikâyet et veya engelle" style="' + style + '">⋯</button>';
+      }
+      async function loadSafetyFromCloud() {
+        if (!sb || !currentUser) return;
+        try {
+          var b = await sb.from('user_blocks').select('blocked_id, blocked_name').order('created_at', { ascending: false });
+          if (!b.error && b.data) state.blockedUsers = b.data.map(function (r) { return { id: r.blocked_id, name: r.blocked_name }; });
+          var r = await sb.from('content_reports').select('kind, content_id');
+          if (!r.error && r.data) state.reportedContent = r.data.map(function (x) { return x.kind + ':' + x.content_id; });
+          saveState();
+          renderOda();
+        } catch (e) {}
+      }
+      function openUgcMenu(btn) {
+        ugcTarget = { kind: btn.getAttribute('data-kind'), id: btn.getAttribute('data-id'), uid: btn.getAttribute('data-uid'), name: btn.getAttribute('data-name') };
+        document.getElementById('ugc-title').textContent = ugcTarget.name;
+        document.getElementById('ugc-report-label').textContent = { message: 'Bu mesajı şikâyet et', question: 'Bu soruyu şikâyet et', solution: 'Bu çözümü şikâyet et', user: 'Kişiyi şikâyet et' }[ugcTarget.kind];
+        document.getElementById('ugc-step-menu').classList.remove('hidden');
+        document.getElementById('ugc-step-report').classList.add('hidden');
+        document.getElementById('ugc-details').value = '';
+        document.getElementById('ugc-reason').selectedIndex = 0;
+        document.getElementById('modal-ugc').classList.remove('hidden');
+      }
+      async function sendUgcReport() {
+        var t = ugcTarget;
+        if (!t || !sb || !currentUser) return;
+        var btn = document.getElementById('ugc-report-send');
+        btn.disabled = true;
+        var res;
+        try {
+          res = await sb.rpc('report_content', { p_kind: t.kind, p_id: t.id, p_reason: document.getElementById('ugc-reason').value, p_details: document.getElementById('ugc-details').value.trim() });
+        } catch (e) { res = { error: e }; }
+        btn.disabled = false;
+        if (res.error) {
+          showToast(/REPORT_LIMIT/.test(res.error.message || '') ? 'Bugün çok fazla şikâyet gönderdin, yarın tekrar dene.' : 'Şikâyet gönderilemedi, tekrar dene.');
+          return;
+        }
+        state.reportedContent = (state.reportedContent || []).concat([t.kind + ':' + t.id]);
+        saveState();
+        document.getElementById('modal-ugc').classList.add('hidden');
+        renderOda();
+        showToast(t.kind === 'user' ? 'Şikâyetin alındı, incelenecek.' : 'Şikâyetin alındı. Bu içerik artık sana gösterilmeyecek.');
+      }
+      async function blockUgcUser() {
+        var t = ugcTarget;
+        if (!t || !sb || !currentUser) return;
+        if (!(await appConfirm(t.name + ' engellensin mi?\n\nBirbirinizin mesajlarını, sorularını ve çözümlerini görmezsiniz. Arkadaşsanız arkadaşlığınız ve ortak seriniz biter.', 'Engelle'))) return;
+        var res;
+        try { res = await sb.rpc('block_user', { p_user: t.uid }); } catch (e) { res = { error: e }; }
+        if (res.error) { showToast('Kişi engellenemedi, tekrar dene.'); return; }
+        state.blockedUsers = [{ id: t.uid, name: t.name }].concat((state.blockedUsers || []).filter(function (b) { return b.id !== t.uid; }));
+        saveState();
+        document.getElementById('modal-ugc').classList.add('hidden');
+        renderOda();
+        showToast(t.name + ' engellendi. Profilinden engeli kaldırabilirsin.');
+        loadFriendsFromCloud();
+        if (state.roomId) loadRoomDataFromCloud(state.roomId);
+      }
+      function renderBlockedList() {
+        var list = state.blockedUsers || [];
+        document.getElementById('blocked-list').innerHTML = list.length ? list.map(function (b) {
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#07070a;border:1px solid rgba(255,255,255,0.08);border-radius:13px;padding:10px 12px;">' +
+            '<strong style="font-size:13px;color:#fff;min-width:0;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(b.name) + '</strong>' +
+            '<button type="button" data-action="ugc-unblock" data-uid="' + escapeHtml(b.id) + '" data-name="' + escapeHtml(b.name) + '" class="btn-secondary" style="font-size:11px;padding:7px 11px;white-space:nowrap;">Engeli kaldır</button></div>';
+        }).join('') : '<p style="font-size:12px;color:var(--text-secondary);margin:0;">Engellediğin kimse yok.</p>';
+      }
+      async function unblockUser(uid, name) {
+        if (!sb || !currentUser) return;
+        var res;
+        try { res = await sb.from('user_blocks').delete().eq('blocker_id', currentUser.id).eq('blocked_id', uid); } catch (e) { res = { error: e }; }
+        if (res.error) { showToast('Engel kaldırılamadı, tekrar dene.'); return; }
+        state.blockedUsers = (state.blockedUsers || []).filter(function (b) { return b.id !== uid; });
+        saveState();
+        renderBlockedList();
+        renderOda();
+        showToast(name + ' için engel kaldırıldı.');
+        if (state.roomId) loadRoomDataFromCloud(state.roomId);
+      }
+      /* Odada bir şey paylaşmadan önce kurallar bir kez kabul edilir */
+      var UGC_ACTIONS = ['confirm-create-room', 'confirm-join-room', 'oda-send-chat', 'oda-share-new', 'oda-share-pool', 'upload-room-solution', 'board-send-oda'];
+      async function ensureRoomRules() {
+        if (!sb || !currentUser || state.rulesAcceptedBy === currentUser.id) return true;
+        var ok = await appConfirm('Oda kuralları\n\nHakaret, zorbalık ve tehdit yasak.\nCinsel ya da uygunsuz içerik paylaşma.\nKimsenin kişisel bilgisini paylaşma.\nSpam ve reklam yapma.\n\nKurallara uymayan içerikler silinir, hesaplar kapatılabilir.', 'Kabul ediyorum');
+        if (ok) { state.rulesAcceptedBy = currentUser.id; saveState(); }
+        return ok;
+      }
+
       function renderRoomChat() {
         var chatEl = document.getElementById('oda-chat-list');
         if (!chatEl) return;
-        if (!roomMessages.length) {
+        var visibleMsgs = roomMessages.filter(function (m) { return !isHiddenContent('message', m.id, m.user_id); });
+        if (!visibleMsgs.length) {
           chatEl.innerHTML = '<div style="text-align:center;padding:12px;font-size:11px;color:var(--text-secondary);">' +
             (state.roomId ? 'Henüz mesaj yok. İlk mesajı sen gönder!' : 'Gerçek zamanlı sohbet için yukarıdan oda kur veya oda koduyla katıl.') +
             '</div>';
           return;
         }
-        chatEl.innerHTML = roomMessages.map(function (m) {
+        chatEl.innerHTML = visibleMsgs.map(function (m) {
           var isMe = currentUser && m.user_id === currentUser.id;
           var dt = m.created_at ? new Date(m.created_at) : new Date();
           var timeStr = String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
@@ -2761,7 +2906,7 @@
             '<div style="align-self:' + (isMe ? 'flex-end' : 'flex-start') + ';max-width:85%;background:' + (isMe ? 'var(--accent-soft)' : '#07070a') + ';border:1px solid ' + (isMe ? 'var(--accent-border)' : 'rgba(255,255,255,0.08)') + ';border-radius:14px;padding:8px 11px;">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">' +
                 '<strong style="font-size:10px;color:' + (isMe ? 'var(--accent-text)' : '#fff') + ';">' + escapeHtml(m.sender_name || 'Üye') + '</strong>' +
-                '<span style="font-size:9px;color:var(--text-muted);">' + timeStr + '</span>' +
+                '<span style="display:flex;align-items:center;gap:4px;font-size:9px;color:var(--text-muted);">' + timeStr + ugcMenuBtn('message', m.id, m.user_id, m.sender_name, 'font-size:15px;line-height:1;font-weight:900;color:var(--text-secondary);padding:5px 7px;margin:-5px -7px -5px 0;') + '</span>' +
               '</div>' +
               '<div style="font-size:12px;color:#f4f4f5;line-height:1.4;word-break:break-word;">' + escapeHtml(m.body) + '</div>' +
             '</div>'
@@ -3460,6 +3605,7 @@
               '<div style="display:flex;gap:5px;flex-shrink:0;">' +
                 '<button type="button" data-action="friend-req-accept" data-req-id="' + r.id + '" class="btn-primary" style="padding:7px 11px;font-size:11px;">Kabul Et</button>' +
                 '<button type="button" data-action="friend-req-decline" data-req-id="' + r.id + '" class="btn-secondary" style="padding:7px 10px;font-size:11px;">Reddet</button>' +
+                ugcMenuBtn('user', r.senderId, r.senderId, r.name, 'font-size:16px;font-weight:900;color:var(--text-secondary);padding:4px 6px;') +
               '</div>' +
             '</div>'
           );
@@ -3497,6 +3643,7 @@
               '</div>' +
               '<div style="display:flex;align-items:center;gap:6px;">' +
                 '<span class="accent-pill" style="font-size:11px;">' + (f.streak || 0) + ' Gün 🔥</span>' +
+                ugcMenuBtn('user', f.profileId || '', f.profileId || '', f.name, 'font-size:16px;line-height:1;font-weight:900;color:var(--text-muted);padding:4px 6px;') +
                 '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" style="color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 6px;" title="Arkadaşı Çıkar">✕</button>' +
               '</div>' +
             '</div>' +
@@ -4737,14 +4884,14 @@
         var listEl = document.getElementById('oda-members-list');
         if (!listEl) return;
         var rows = roomMemberRows.length
-          ? roomMemberRows.map(function (m) {
+          ? roomMemberRows.filter(function (m) { return !isBlockedUser(m.user_id); }).map(function (m) {
               var isMe = currentUser && m.user_id === currentUser.id;
               var sec = isMe ? roomSeconds : m.study_seconds;
               if (!isMe && m.is_timer_running && m.last_seen_at) {
                 var extra = Math.max(0, Math.floor((Date.now() - Math.max(new Date(m.last_seen_at).getTime(), todayStartMs())) / 1000));
                 sec += Math.min(extra, 43200);
               }
-              return { name: m.name, sec: sec, running: isMe ? roomTimerRunning : m.is_timer_running, isMe: isMe };
+              return { uid: m.user_id, name: m.name, sec: sec, running: isMe ? roomTimerRunning : m.is_timer_running, isMe: isMe };
             })
           : (state.roomMembers || []).map(function (name, idx) {
               var isMe = name === (state.userName || 'Öğrenci') || idx === 0;
@@ -4758,6 +4905,7 @@
               '<span style="width:5px;height:5px;border-radius:999px;background:' + (r.running ? '#10b981' : '#52525b') + ';"></span>' +
               '<span>' + escapeHtml(r.name) + '</span>' +
               '<span class="tabular" style="color:var(--accent-text);font-weight:800;">' + formatRoomDurationShort(r.sec) + '</span>' +
+              ugcMenuBtn('user', r.uid || '', r.uid || '', r.name, 'font-size:14px;line-height:1;font-weight:900;color:var(--text-secondary);padding:5px 6px;margin:-5px -6px -5px -2px;') +
             '</span>'
           );
         }).join('');
@@ -4823,13 +4971,14 @@
         var feed = document.getElementById('oda-feed-list');
         renderRoomChat();
         updateAuthUI();
-        var list = state.roomQuestions || [];
+        var list = (state.roomQuestions || []).filter(function (q) { return !isHiddenContent('question', q.id, q.authorId); });
         if (!list.length) {
           feed.innerHTML = '<div class="glass-card" style="padding:18px;text-align:center;font-size:12px;color:var(--text-secondary);">Odada henüz paylaşılan soru yok. İlk soruyu sen paylaş!</div>';
           return;
         }
 
         feed.innerHTML = list.map(function (rq) {
+          var sols = (rq.solutions || []).filter(function (s) { return !isHiddenContent('solution', s.id, s.userId); });
           return (
             '<div class="glass-card" style="padding:14px;display:flex;flex-direction:column;gap:9px;">' +
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
@@ -4838,7 +4987,7 @@
                   '<span class="accent-pill">' + escapeHtml(rq.subject) + '</span>' +
                   ((currentUser && rq.authorId && rq.authorId === currentUser.id)
                     ? '<button type="button" data-action="del-room-question" data-rqid="' + rq.id + '" title="Sorumu Sil" aria-label="Sorumu sil" style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;color:#fca5a5;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.28);">🗑 Sil</button>'
-                    : '') +
+                    : ugcMenuBtn('question', rq.id, rq.authorId, rq.author, 'font-size:16px;line-height:1;font-weight:900;color:var(--text-secondary);padding:6px 9px;border-radius:999px;background:rgba(255,255,255,0.06);')) +
                 '</div>' +
                 '<span style="font-size:10px;font-weight:900;padding:4px 9px;border-radius:999px;background:' + (rq.solved ? 'rgba(16,185,129,0.18)' : 'rgba(251,191,36,0.16)') + ';color:' + (rq.solved ? '#6ee7b7' : '#fde68a') + ';">' +
                   (rq.solved ? ('✓ Çözüldü (' + escapeHtml(rq.solvedBy || 'Oda') + ')') : '⏳ Çözüm Bekliyor') +
@@ -4853,17 +5002,18 @@
               (rq.text && rq.text !== rq.note
                 ? '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:9px 11px;font-size:12px;color:#f4f4f5;">' + escapeHtml(rq.text) + '</div>'
                 : '') +
-              ((rq.solutions && rq.solutions.length)
+              (sols.length
                 ? '<div style="display:flex;flex-direction:column;gap:6px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.25);border-radius:12px;padding:8px;">' +
-                    '<strong style="font-size:11px;color:#6ee7b7;">📷 Çözümler (' + rq.solutions.length + ')</strong>' +
+                    '<strong style="font-size:11px;color:#6ee7b7;">📷 Çözümler (' + sols.length + ')</strong>' +
                     '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;">' +
-                      rq.solutions.map(function (s) {
+                      sols.map(function (s) {
                         var mine = !!(currentUser && s.userId && s.userId === currentUser.id);
                         return '<div style="position:relative;flex-shrink:0;width:72px;display:flex;flex-direction:column;gap:3px;">' +
                           '<button type="button" data-action="view-room-solution" data-url="' + escapeHtml(s.url) + '" data-by="' + escapeHtml(s.by) + '" style="padding:0;border-radius:9px;overflow:hidden;display:block;">' +
                             '<img src="' + escapeHtml(s.url) + '" alt="Çözüm" loading="lazy" style="width:72px;height:72px;object-fit:cover;display:block;" />' +
                           '</button>' +
                           (mine && s.id ? '<button type="button" data-action="del-room-solution" data-sol-id="' + s.id + '" title="Çözümümü sil" aria-label="Çözümümü sil" style="position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:999px;background:rgba(0,0,0,0.7);color:#fff;font-size:10px;font-weight:900;line-height:20px;padding:0;">✕</button>' : '') +
+                          (s.id ? ugcMenuBtn('solution', s.id, s.userId, s.by, 'position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:999px;background:rgba(0,0,0,0.75);color:#fff;font-size:14px;font-weight:900;line-height:1;padding:0;') : '') +
                           '<span style="font-size:10px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(mine ? 'Sen' : s.by) + '</span>' +
                         '</div>';
                       }).join('') +
@@ -5207,6 +5357,8 @@
         if (!target) return;
         var action = target.getAttribute('data-action');
 
+        if (UGC_ACTIONS.indexOf(action) !== -1 && !(await ensureRoomRules())) return;
+
         if (action === 'app-confirm-yes') {
           closeAppConfirm(true);
         } else if (action === 'app-confirm-no') {
@@ -5453,7 +5605,7 @@
             return;
           }
           sb.rpc('send_friend_request', { p_code: fCode }).then(async function (res) {
-            if (res.error) { showToast('İstek gönderilemedi, tekrar dene.'); return; }
+            if (res.error) { showToast(/BLOCKED_BY_ME/.test(res.error.message || '') ? 'Bu kişiyi engelledin. Önce profilinden engeli kaldır.' : 'İstek gönderilemedi, tekrar dene.'); return; }
             var st = res.data && res.data.status;
             if (st === 'sent') {
               fInput.value = '';
@@ -5520,6 +5672,20 @@
             renderFriendStreakModal();
             showToast(delName + ' arkadaş listenden çıkarıldı.');
           });
+        } else if (action === 'ugc-menu') {
+          openUgcMenu(target);
+        } else if (action === 'ugc-report-open') {
+          document.getElementById('ugc-step-menu').classList.add('hidden');
+          document.getElementById('ugc-step-report').classList.remove('hidden');
+        } else if (action === 'ugc-report-send') {
+          sendUgcReport();
+        } else if (action === 'ugc-block') {
+          blockUgcUser();
+        } else if (action === 'open-blocked') {
+          renderBlockedList();
+          document.getElementById('modal-blocked').classList.remove('hidden');
+        } else if (action === 'ugc-unblock') {
+          unblockUser(target.getAttribute('data-uid'), target.getAttribute('data-name'));
         } else if (action === 'open-karne') {
           showKarneChoice();
           document.getElementById('modal-karne').classList.remove('hidden');
