@@ -1382,12 +1382,18 @@
               <input id="oda-input-topic" type="text" class="input-dark" placeholder="Konu (Örn: İntegral)" />
             </div>
             <textarea id="oda-input-note" rows="2" class="input-dark" placeholder="Takıldığın noktayı veya soruyu yaz..."></textarea>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:9px 12px;">
+            <div style="display:flex;flex-direction:column;gap:8px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 12px;">
               <span style="font-size:12px;color:var(--text-secondary);">Soru Fotoğrafı (İsteğe Bağlı)</span>
-              <label class="accent-pill" style="cursor:pointer;padding:6px 10px;font-size:11px;white-space:nowrap;">
-                🖼️ Galeriden Seç
-                <input id="oda-file-input" type="file" accept="image/*" class="hidden" />
-              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label class="btn-secondary" style="cursor:pointer;padding:9px 8px;font-size:12px;text-align:center;display:flex;align-items:center;justify-content:center;white-space:nowrap;">
+                  📷 Fotoğraf Çek
+                  <input id="oda-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <label class="btn-secondary" style="cursor:pointer;padding:9px 8px;font-size:12px;text-align:center;display:flex;align-items:center;justify-content:center;white-space:nowrap;">
+                  🖼️ Galeriden Seç
+                  <input id="oda-file-input" type="file" accept="image/*" class="hidden" />
+                </label>
+              </div>
             </div>
             <div id="oda-file-preview-wrap" class="hidden" style="position:relative;">
               <img id="oda-file-preview" src="" alt="Soru fotoğrafı önizleme" style="width:100%;max-height:160px;object-fit:contain;border-radius:12px;background:#07070a;display:block;" />
@@ -1851,12 +1857,18 @@
         </select>
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:9px 12px;">
-        <span style="font-size:12px;color:var(--text-secondary);">Soru Görseli (İsteğe Bağlı)</span>
-        <label class="accent-pill" style="cursor:pointer;padding:6px 10px;font-size:11px;">
-          📷 Fotoğraf Seç
-          <input id="aq-file-input" type="file" accept="image/*" class="hidden" />
-        </label>
+      <div style="display:flex;flex-direction:column;gap:8px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:10px 12px;">
+        <span style="font-size:12px;color:var(--text-secondary);">Soru Fotoğrafı (İsteğe Bağlı)</span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label class="btn-secondary" style="cursor:pointer;padding:9px 8px;font-size:12px;text-align:center;display:flex;align-items:center;justify-content:center;white-space:nowrap;">
+            📷 Fotoğraf Çek
+            <input id="aq-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+          </label>
+          <label class="btn-secondary" style="cursor:pointer;padding:9px 8px;font-size:12px;text-align:center;display:flex;align-items:center;justify-content:center;white-space:nowrap;">
+            🖼️ Galeriden Seç
+            <input id="aq-file-input" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
       </div>
 
       <img id="aq-file-preview" src="" alt="Önizleme" class="hidden" style="width:100%;max-height:130px;object-fit:contain;border-radius:12px;background:#07070a;" />
@@ -6281,9 +6293,19 @@
         document.getElementById('oda-file-preview').src = '';
       }
 
-      document.getElementById('oda-file-input').addEventListener('change', function () {
-        var file = this.files && this.files[0];
-        if (!file) return;
+      /* Kamera ve galeri aynı işleyiciyi kullanır; değer sıfırlanır ki aynı fotoğraf yeniden seçilebilsin */
+      function onPhotoPicked(ids, handler) {
+        ids.forEach(function (id) {
+          document.getElementById(id).addEventListener('change', function () {
+            var file = this.files && this.files[0];
+            if (!file) return;
+            handler(file);
+            this.value = '';
+          });
+        });
+      }
+
+      onPhotoPicked(['oda-camera-input', 'oda-file-input'], function (file) {
         compressImageFile(file, 1600, 0.82).then(function (blob) {
           pendingRoomPhotoBlob = blob;
           return blobToDataUrl(blob);
@@ -6382,9 +6404,7 @@
         });
       });
 
-      document.getElementById('aq-file-input').addEventListener('change', function () {
-        var file = this.files && this.files[0];
-        if (!file) return;
+      onPhotoPicked(['aq-camera-input', 'aq-file-input'], function (file) {
         /* Telefon fotoğrafları birkaç MB olabilir: tarayıcı hafızasına sığması için küçült */
         compressImageFile(file, 1280, 0.78).then(blobToDataUrl).then(function (url) {
           pendingNewQuestionImage = url;
