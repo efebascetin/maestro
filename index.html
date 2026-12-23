@@ -813,158 +813,131 @@
   </style>
 </head>
 <body>
-  <!-- Açılış videosu (oturum başına bir kez; dokununca atlanır) -->
+  <!-- Açılış: logo belirir, köşedeki yerine (ya da kişinin fotoğrafına) dönüşür. Oturum başına bir kez, yaklaşık 1 sn -->
   <style>
-    #app-intro {
-      position: fixed; inset: 0; z-index: 200; background: #000;
-      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    #app-intro { position: fixed; inset: 0; z-index: 200; overflow: hidden; }
+    #app-intro .ai-bg { position: absolute; inset: 0; background: #000; }
+    #app-intro .ai-snow { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+    #app-intro .ai-logo {
+      position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px;
+      border-radius: 26px; overflow: hidden; transform-origin: 0 0; opacity: 0;
+      box-shadow: 0 18px 60px rgba(185, 20, 20, 0.35);
     }
-    /* Video ekran genişliğine sığar; üst ve alt kenarı siyaha karışır, kutu gibi görünmez */
-    /* Video ekran genişliğine sığar. Telefonlar videonun siyahını çoğu zaman biraz gri gösterir;
-       bu yüzden her kare bir tuvale çizilir (tuvalin siyahı sayfanın siyahıyla birebir aynıdır). */
-    #app-intro .ai-frame {
-      position: relative; z-index: 1;
-      width: 100%; max-width: 100vw; aspect-ratio: 848 / 478; max-height: 100%;
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
-      mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
+    #app-intro .ai-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    #app-intro .ai-logo .ai-photo { opacity: 0; }
+    #app-intro .ai-sheen {
+      position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; transform: translateX(-140%) skewX(-14deg);
+      background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.38), transparent);
     }
-    #app-intro .ai-frame video, #app-intro .ai-frame canvas {
-      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000;
-    }
-    #app-intro .ai-frame canvas { z-index: 1; }
-    /* Videodaki koyu griyi tam siyaha çeker; kırmızı yazı ve duman korunur */
-    #app-intro .ai-frame video, #app-intro .ai-frame canvas { filter: contrast(1.12) brightness(0.97); }
-    /* Açılışta tüm ekrana yağan kar */
-    #app-intro-snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-    #app-intro.fade { animation: aiFade 0.35s ease-in forwards; }
-    @keyframes aiFade { to { opacity: 0; } }
   </style>
   <div id="app-intro" aria-hidden="true">
-    <div class="ai-frame">
-      <video id="app-intro-video" src="intro.mp4" muted playsinline webkit-playsinline preload="auto"></video>
-      <canvas id="app-intro-frame" aria-hidden="true"></canvas>
-    </div>
-    <canvas id="app-intro-snow" aria-hidden="true"></canvas>
+    <div class="ai-bg"></div>
+    <canvas class="ai-snow"></canvas>
+    <div class="ai-logo"><img class="ai-mark" src="icon-512-v2.png" alt="" /><div class="ai-sheen"></div></div>
   </div>
   <script>
     (function () {
       var el = document.getElementById('app-intro');
       if (!el) return;
-      var vid = document.getElementById('app-intro-video');
       var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var seen = false;
       try { seen = sessionStorage.getItem('maestro_intro_seen') === '1'; } catch (e) {}
-      if (reduce || seen) { el.remove(); return; }
+      if (reduce || seen || !el.animate) { el.remove(); return; }
       try { sessionStorage.setItem('maestro_intro_seen', '1'); } catch (e) {}
-      /* Tam ekran kar: videonun içindeki karla aynı havada, ekranın her yerine */
-      (function introSnow() {
-        var cv = document.getElementById('app-intro-snow');
-        if (!cv || !cv.getContext) return;
-        var c = cv.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0;
-        function size() { W = cv.clientWidth || window.innerWidth; H = cv.clientHeight || window.innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); c.setTransform(dpr, 0, 0, dpr, 0, 0); }
-        size();
-        var fl = [];
-        for (var i = 0; i < 70; i++) fl.push({ x: Math.random() * W, y: Math.random() * H, r: 0.7 + Math.random() * 2, s: 0.5 + Math.random() * 1.1, d: Math.random() * 6.28, o: 0.35 + Math.random() * 0.55 });
-        function tick() {
-          if (!el.isConnected) return;
-          c.clearRect(0, 0, W, H);
-          for (var k = 0; k < fl.length; k++) {
-            var f = fl[k];
-            f.y += f.s; f.d += 0.02; f.x += Math.sin(f.d) * 0.4;
-            if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
-            var a = f.o;
-            c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.2832);
-            c.fillStyle = 'rgba(255,255,255,' + a + ')'; c.fill();
-          }
-          requestAnimationFrame(tick);
-        }
-        requestAnimationFrame(tick);
-      })();
-      /* Videonun her karesini tuvale çiz: siyahlar arka planla aynı tonda görünür */
-      (function drawFrames() {
-        var fc = document.getElementById('app-intro-frame');
-        if (!fc || !fc.getContext) return;
-        var fx = fc.getContext('2d');
-        function paint() {
-          if (!el.isConnected) return;
-          if (vid.readyState >= 2 && vid.videoWidth) {
-            if (fc.width !== vid.videoWidth) { fc.width = vid.videoWidth; fc.height = vid.videoHeight; }
-            try {
-              fx.drawImage(vid, 0, 0, fc.width, fc.height);
-              /* Videonun kendi karını sil: renksiz (beyaz/gri) noktalar siyaha çekilir,
-                 kırmızı yazı ve parıltısı olduğu gibi kalır. Kar, üstteki tam ekran katmandan gelir. */
-              var img = fx.getImageData(0, 0, fc.width, fc.height), px = img.data;
-              for (var p = 0; p < px.length; p += 4) {
-                var r = px[p], g = px[p + 1], b = px[p + 2];
-                var mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-                var mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-                if (mx - mn < 45) { px[p] = 0; px[p + 1] = 0; px[p + 2] = 0; }
-              }
-              fx.putImageData(img, 0, 0);
-            } catch (e) { fc.style.display = 'none'; return; }
-          }
-          if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(paint); else requestAnimationFrame(paint);
-        }
-        if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(paint); else requestAnimationFrame(paint);
-      })();
-      var finished = false;
+
+      var logo = el.querySelector('.ai-logo'), mark = el.querySelector('.ai-mark'), snow = el.querySelector('.ai-snow');
+      var badge = null, started = false, leaving = false, finished = false, shownAt = 0, domReady = false;
+
       function finish() {
-        if (finished) return; finished = true;
-        el.classList.add('fade');
-        setTimeout(function () { try { vid.pause(); } catch (e) {} if (el.parentNode) el.remove(); }, 380);
+        if (finished) return;
+        finished = true;
+        if (badge) badge.style.opacity = '';
+        el.remove();
       }
-      el.addEventListener('pointerdown', finish);
-      vid.addEventListener('ended', finish);
-      vid.addEventListener('error', finish);
-      /* Özgün açılış sesi: dosya yok, tarayıcının ses motoruyla üretilir.
-         Alçak tonlu yükselen bir gövde + hafif rüzgâr, harfler tamamlanınca yumuşak bir vuruş ve çan akoru. */
-      function playIntroSound() {
-        try {
-          var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-          var actx = new AC();
-          if (actx.state === 'suspended' && actx.resume) actx.resume().catch(function () {});
-          var t0 = actx.currentTime + 0.02;
-          var master = actx.createGain(); master.gain.value = 0.85; master.connect(actx.destination);
-          var lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 6;
-          lp.frequency.setValueAtTime(180, t0); lp.frequency.exponentialRampToValueAtTime(1400, t0 + 1.25);
-          var swell = actx.createGain();
-          swell.gain.setValueAtTime(0.0001, t0); swell.gain.exponentialRampToValueAtTime(0.32, t0 + 1.2); swell.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.85);
-          lp.connect(swell); swell.connect(master);
-          [55, 82.4, 110].forEach(function (f, i) {
-            var o = actx.createOscillator(); o.type = i === 0 ? 'sine' : 'sawtooth';
-            o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * 1.5, t0 + 1.25);
-            var g = actx.createGain(); g.gain.value = i === 0 ? 0.9 : 0.16; o.connect(g); g.connect(lp);
-            o.start(t0); o.stop(t0 + 1.95);
+
+      /* Hafif kar: uygulamadaki kış temasıyla aynı tarihlerde (6 Şubat 2027 sonuna kadar) */
+      function startSnow() {
+        var now = new Date();
+        if (now < new Date(2026, 11, 19) || now >= new Date(2027, 1, 7)) return;
+        var c = snow.getContext && snow.getContext('2d');
+        if (!c) return;
+        var W = el.clientWidth, H = el.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2), fl = [], last = 0;
+        snow.width = Math.round(W * dpr); snow.height = Math.round(H * dpr); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (var i = 0; i < 46; i++) {
+          var z = Math.random();
+          fl.push({ x: Math.random() * W, y: Math.random() * H, r: 0.7 + z * 1.7, v: 26 + z * 44, p: Math.random() * 6.28, o: 0.22 + z * 0.5 });
+        }
+        requestAnimationFrame(function tick(n) {
+          if (finished) return;
+          var dt = last ? Math.min(50, n - last) / 1000 : 0;
+          last = n;
+          c.clearRect(0, 0, W, H);
+          fl.forEach(function (f) {
+            f.y += f.v * dt; f.p += dt * 1.4; f.x += Math.sin(f.p) * 10 * dt;
+            if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+            c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.2832);
+            c.fillStyle = 'rgba(255,255,255,' + f.o + ')'; c.fill();
           });
-          var len = Math.floor(actx.sampleRate * 1.9), nb = actx.createBuffer(1, len, actx.sampleRate), nd = nb.getChannelData(0);
-          for (var k = 0; k < len; k++) nd[k] = Math.random() * 2 - 1;
-          var ns = actx.createBufferSource(); ns.buffer = nb;
-          var bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
-          bp.frequency.setValueAtTime(400, t0); bp.frequency.exponentialRampToValueAtTime(3000, t0 + 1.25);
-          var ng = actx.createGain(); ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(0.07, t0 + 1.15); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.75);
-          ns.connect(bp); bp.connect(ng); ng.connect(master); ns.start(t0); ns.stop(t0 + 1.9);
-          var tb = t0 + 1.25;
-          [659.25, 987.77, 1318.5, 1975.5].forEach(function (f, i) {
-            var o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
-            var g = actx.createGain();
-            g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(0.15 / (i + 1), tb + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, tb + 1.3);
-            o.connect(g); g.connect(master); o.start(tb); o.stop(tb + 1.4);
-          });
-          var kick = actx.createOscillator(); kick.type = 'sine';
-          kick.frequency.setValueAtTime(110, tb); kick.frequency.exponentialRampToValueAtTime(42, tb + 0.35);
-          var kg = actx.createGain(); kg.gain.setValueAtTime(0.0001, tb); kg.gain.exponentialRampToValueAtTime(0.65, tb + 0.01); kg.gain.exponentialRampToValueAtTime(0.0001, tb + 0.6);
-          kick.connect(kg); kg.connect(master); kick.start(tb); kick.stop(tb + 0.7);
-          setTimeout(function () { try { actx.close(); } catch (e) {} }, 3200);
-        } catch (e) {}
+          requestAnimationFrame(tick);
+        });
+        snow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'forwards' });
       }
-      /* Video sessizdir; ses video oynamaya başladığı anda üretilir.
-         Tarayıcı ekrana dokunulmadan sese izin vermezse video yine sessiz oynar. */
-      var soundStarted = false;
-      vid.addEventListener('playing', function () { if (!soundStarted) { soundStarted = true; playIntroSound(); } });
-      vid.muted = true;
-      var p = vid.play();
-      if (p && p.catch) p.catch(finish);
-      /* güvenlik: video yüklenemezse ya da takılırsa 5 sn sonra kaldır */
+
+      function start() {
+        if (started || finished) return;
+        started = true;
+        shownAt = Date.now();
+        logo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease', fill: 'forwards' });
+        el.querySelector('.ai-sheen').animate(
+          [{ transform: 'translateX(-140%) skewX(-14deg)' }, { transform: 'translateX(330%) skewX(-14deg)' }],
+          { duration: 380, delay: 150, easing: 'ease-in-out', fill: 'both' });
+        startSnow();
+        if (domReady) scheduleLeave();
+      }
+
+      function scheduleLeave() { setTimeout(leave, Math.max(0, 630 - (Date.now() - shownAt))); }
+
+      function leave() {
+        if (leaving || finished) return;
+        leaving = true;
+        el.style.pointerEvents = 'none';
+        el.querySelector('.ai-bg').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 50, easing: 'ease', fill: 'forwards' });
+        snow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 50, easing: 'ease', fill: 'forwards' });
+        var onb = document.getElementById('screen-onboarding');
+        var b = document.querySelector('.top-header .logo-badge');
+        var t = b && b.getBoundingClientRect();
+        var end;
+        if (!t || !t.width || t.bottom < 0 || (onb && !onb.classList.contains('hidden'))) {
+          /* Giriş ekranı açık ya da köşe görünmüyor: logo ortada yumuşakça kaybolur */
+          end = logo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease', fill: 'forwards' });
+        } else {
+          badge = b;
+          var o = logo.getBoundingClientRect(), k = t.width / o.width;
+          var rad = parseFloat(getComputedStyle(b).borderTopLeftRadius) || 13;
+          var ph = document.getElementById('hdr-profile-photo');
+          if (ph && !ph.classList.contains('hidden') && ph.getAttribute('src')) {
+            var p = document.createElement('img');
+            p.className = 'ai-photo'; p.alt = ''; p.src = ph.src;
+            logo.appendChild(p);
+            p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 70, easing: 'ease', fill: 'forwards' });
+          }
+          b.style.opacity = '0';
+          end = logo.animate([
+            { transform: 'none', borderRadius: '26px', boxShadow: '0 18px 60px rgba(185,20,20,0.35)' },
+            { transform: 'translate(' + (t.left - o.left) + 'px,' + (t.top - o.top) + 'px) scale(' + k + ')', borderRadius: (rad / k) + 'px', boxShadow: '0 0 0 rgba(185,20,20,0)' }
+          ], { duration: 370, easing: 'cubic-bezier(.5,0,.15,1)', fill: 'forwards' });
+        }
+        end.onfinish = finish;
+        setTimeout(finish, 900);
+      }
+
+      if (mark.complete && mark.naturalWidth) start();
+      else { mark.onload = start; mark.onerror = finish; setTimeout(start, 900); }
+      /* Uygulama hazır olunca (profil fotoğrafı yerleşince) logo köşeye gider */
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(function () { domReady = true; if (started) scheduleLeave(); }, 0);
+      });
+      /* güvenlik: ne olursa olsun 5 sn sonra kaldır */
       setTimeout(finish, 5000);
     })();
   </script>
