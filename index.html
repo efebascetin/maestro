@@ -1562,7 +1562,7 @@
       </div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#07070a;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:9px 12px;">
-        <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Profil Fotoğrafı</span>
+        <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Profil Fotoğrafı<small style="display:block;font-size:10px;font-weight:600;margin-top:2px;">Arkadaşların da görür</small></span>
         <div style="display:flex;align-items:center;gap:6px;">
           <label class="accent-pill" style="cursor:pointer;padding:6px 10px;font-size:11px;">
             📷 Fotoğraf Yükle
@@ -1811,7 +1811,7 @@
             İstek Gönder
           </button>
         </div>
-        <span style="font-size:10px;color:var(--text-secondary);line-height:1.4;">Kodunu yalnızca eklemek istediğin kişiyle paylaş. Arkadaşın isteği onaylayınca birbirinizin adını ve serisini görürsünüz.</span>
+        <span style="font-size:10px;color:var(--text-secondary);line-height:1.4;">Kodunu yalnızca eklemek istediğin kişiyle paylaş. Arkadaşın isteği onaylayınca birbirinizin adını, fotoğrafını, hedefini, serisini ve bugünkü çalışma süresini görürsünüz.</span>
       </div>
 
       <!-- Bana gelen bekleyen arkadaşlık istekleri -->
@@ -1887,6 +1887,16 @@
     </div>
   </div>
 
+  <!-- Arkadaş profili -->
+  <div id="modal-friend-profile" class="modal-backdrop hidden" style="z-index:60;">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:10px;font-weight:900;color:var(--accent-bright);">ARKADAŞ PROFİLİ</span>
+        <button type="button" data-action="close-modal" data-target="modal-friend-profile" aria-label="Kapat" style="width:32px;height:32px;border-radius:999px;background:rgba(255,255,255,0.08);font-weight:800;">✕</button>
+      </div>
+      <div id="friend-profile-body"></div>
+    </div>
+  </div>
   <div id="modal-blocked" class="modal-backdrop hidden" style="z-index:110;">
     <div class="modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -2878,6 +2888,22 @@
         await refreshMyFriendCode();
       }
 
+      /* Profil fotoğrafını arkadaşların görebilmesi için profile kopyalar. Yalnızca bu hesabın verisi
+         bu cihaza eşitlendikten sonra çalışır; yeni cihaz ya da hesap değişimi fotoğrafı ezmesin. */
+      async function syncAvatarToCloud() {
+        if (!sb || !currentUser || loadSyncMeta().userId !== currentUser.id) return;
+        var uid = currentUser.id;
+        var photo = safeAvatar(state.profilePhoto);
+        var mark = uid + '|' + (photo ? syncHash(photo) : '');
+        var prev = '';
+        try { prev = localStorage.getItem('maestro_avatar_synced') || ''; } catch (e) {}
+        if (prev === mark || (!photo && prev.indexOf(uid + '|') !== 0)) return;
+        try {
+          var res = await sb.from('profiles').update({ avatar_url: photo || null }).eq('id', uid).select('id');
+          if (!res.error && res.data && res.data.length) localStorage.setItem('maestro_avatar_synced', mark);
+        } catch (e) {}
+      }
+
       /* Arkadaş kodu sunucuda üretilir (5 karakter, harf + rakam); yalnızca sahibi görebilir */
       async function refreshMyFriendCode() {
         if (!sb || !currentUser) return;
@@ -2899,7 +2925,7 @@
         try {
           var res = await sb
             .from('friendships')
-            .select('id, friend_id, friend:profiles!friendships_friend_id_fkey(id, display_name, personal_streak, today_minutes)')
+            .select('id, friend_id, friend:profiles!friendships_friend_id_fkey(id, display_name, target, personal_streak, today_minutes, avatar_url)')
             .eq('user_id', currentUser.id);
           if (res.data) {
             state.friends = res.data.filter(function (r) { return r.friend; }).map(function (r) {
@@ -2908,7 +2934,10 @@
                 profileId: r.friend.id,
                 name: r.friend.display_name,
                 streak: 0,
-                todayMins: r.friend.today_minutes || 0
+                todayMins: r.friend.today_minutes || 0,
+                target: r.friend.target || '',
+                personalStreak: r.friend.personal_streak || 0,
+                photo: safeAvatar(r.friend.avatar_url)
               };
             });
             /* Ortak seri sunucuda hesaplanır: iki taraf da aynı sayıyı görür */
@@ -2931,13 +2960,13 @@
           }
           var reqRes = await sb
             .from('friend_requests')
-            .select('id, sender_id, created_at, sender:profiles!friend_requests_sender_id_fkey(display_name)')
+            .select('id, sender_id, created_at, sender:profiles!friend_requests_sender_id_fkey(display_name, avatar_url)')
             .eq('recipient_id', currentUser.id)
             .eq('status', 'pending')
             .order('created_at', { ascending: false });
           if (reqRes.data) {
             state.friendRequests = reqRes.data.map(function (r) {
-              return { id: r.id, senderId: r.sender_id, name: (r.sender && r.sender.display_name) || 'Bir kullanıcı' };
+              return { id: r.id, senderId: r.sender_id, name: (r.sender && r.sender.display_name) || 'Bir kullanıcı', photo: safeAvatar(r.sender && r.sender.avatar_url) };
             });
           }
           saveState();
@@ -3657,6 +3686,7 @@
         }
 
         await pullUserData(true);
+        syncAvatarToCloud();
         subscribeToUserDataRealtime();
         await restoreRoomFromCloud();
         await refreshMyFriendCode();
@@ -3792,7 +3822,57 @@
         }
       }
 
+      /* Yalnızca uygulamanın kendi küçülttüğü fotoğraflar gösterilir; dış adres kabul edilmez */
+      function safeAvatar(v) {
+        return typeof v === 'string' && v.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v) ? v : '';
+      }
+      function avatarHtml(name, photo, size) {
+        var box = 'width:' + size + 'px;height:' + size + 'px;border-radius:' + Math.round(size * 0.31) + 'px;flex-shrink:0;';
+        var ph = safeAvatar(photo);
+        if (ph) return '<img src="' + ph + '" alt="" style="' + box + 'object-fit:cover;display:block;border:1px solid rgba(255,255,255,0.14);" />';
+        return '<span aria-hidden="true" style="' + box + 'display:flex;align-items:center;justify-content:center;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent-text);font-weight:900;font-size:' + Math.round(size * 0.42) + 'px;">' +
+          escapeHtml((String(name || '').trim().charAt(0) || '?').toLocaleUpperCase('tr-TR')) + '</span>';
+      }
+      function fmtMinsTr(m) {
+        m = m || 0;
+        return m >= 60 ? Math.floor(m / 60) + ' sa' + (m % 60 ? ' ' + (m % 60) + ' dk' : '') : m + ' dk';
+      }
+      function openFriendProfile(pid) {
+        var f = (state.friends || []).find(function (x) { return x.profileId === pid; });
+        if (!f) return;
+        var rank = getRankInfo(f.personalStreak || 0).current;
+        var today = fmtMinsTr(f.todayMins);
+        function stat(label, val) {
+          return '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:11px 6px;text-align:center;">' +
+            '<strong class="tabular" style="display:block;font-size:15px;font-weight:900;color:#fff;">' + val + '</strong>' +
+            '<span style="font-size:10px;font-weight:700;color:var(--text-secondary);">' + label + '</span></div>';
+        }
+        document.getElementById('friend-profile-body').innerHTML =
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">' +
+            avatarHtml(f.name, f.photo, 104) +
+            '<div style="min-width:0;max-width:100%;">' +
+              '<h3 style="font-size:20px;font-weight:900;color:#fff;overflow-wrap:anywhere;">' + escapeHtml(f.name) + '</h3>' +
+              '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:7px;">' +
+                '<span class="accent-pill">' + rank.icon + ' ' + escapeHtml(rank.name) + '</span>' +
+                (f.target ? '<span class="accent-pill">🎯 ' + escapeHtml(f.target) + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:14px;">' +
+            stat('Kişisel seri', (f.personalStreak || 0) + ' gün 🔥') + stat('Bugün', today) + stat('Ortak seri', (f.streak || 0) + ' gün 🤝') +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;margin-top:12px;">' +
+            '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" class="btn-secondary" style="flex:1;padding:11px;border-radius:13px;font-size:12px;">Arkadaşı Çıkar</button>' +
+            ugcMenuBtn('user', f.profileId || '', f.profileId || '', f.name, 'width:44px;height:42px;border-radius:13px;background:rgba(255,255,255,0.06);font-size:16px;line-height:1;font-weight:900;color:var(--text-secondary);') +
+          '</div>';
+        document.getElementById('modal-friend-profile').setAttribute('data-pid', pid);
+        document.getElementById('modal-friend-profile').classList.remove('hidden');
+      }
+
       function renderFriendStreakModal() {
+        /* Açık profildeki kişi artık arkadaş değilse (çıkarıldı/engellendi) profili kapat */
+        var fpm = document.getElementById('modal-friend-profile');
+        if (!fpm.classList.contains('hidden') && !(state.friends || []).some(function (x) { return x.profileId === fpm.getAttribute('data-pid'); })) fpm.classList.add('hidden');
         var friends = state.friends || [];
         document.getElementById('my-friend-code-text').textContent = state.myFriendCode || '—';
         var maxStreak = friends.length
@@ -3804,15 +3884,18 @@
         document.getElementById('friend-requests-box').classList.toggle('hidden', !requests.length);
         document.getElementById('friend-requests-list').innerHTML = requests.map(function (r) {
           return (
-            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:13px;padding:9px 11px;">' +
-              '<div style="min-width:0;">' +
-                '<strong style="font-size:13px;color:#fff;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(r.name) + '</strong>' +
-                '<span style="font-size:10px;color:var(--text-secondary);">seni arkadaş olarak eklemek istiyor</span>' +
-              '</div>' +
-              '<div style="display:flex;gap:5px;flex-shrink:0;">' +
-                '<button type="button" data-action="friend-req-accept" data-req-id="' + r.id + '" class="btn-primary" style="padding:7px 11px;font-size:11px;">Kabul Et</button>' +
-                '<button type="button" data-action="friend-req-decline" data-req-id="' + r.id + '" class="btn-secondary" style="padding:7px 10px;font-size:11px;">Reddet</button>' +
+            '<div style="background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:13px;padding:10px 11px;display:flex;flex-direction:column;gap:9px;">' +
+              '<div style="display:flex;align-items:center;gap:10px;">' +
+                avatarHtml(r.name, r.photo, 42) +
+                '<div style="min-width:0;flex:1;">' +
+                  '<strong style="font-size:13px;color:#fff;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(r.name) + '</strong>' +
+                  '<span style="font-size:11px;color:var(--text-secondary);">arkadaş olmak istiyor</span>' +
+                '</div>' +
                 ugcMenuBtn('user', r.senderId, r.senderId, r.name, 'font-size:16px;font-weight:900;color:var(--text-secondary);padding:4px 6px;') +
+              '</div>' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">' +
+                '<button type="button" data-action="friend-req-accept" data-req-id="' + r.id + '" class="btn-primary" style="padding:9px;font-size:12px;">Kabul Et</button>' +
+                '<button type="button" data-action="friend-req-decline" data-req-id="' + r.id + '" class="btn-secondary" style="padding:9px;font-size:12px;">Reddet</button>' +
               '</div>' +
             '</div>'
           );
@@ -3841,17 +3924,17 @@
           }
           return (
             '<div style="background:#07070a;border:1px solid ' + (f.restorableStreak > 0 ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.08)') + ';border-radius:14px;padding:10px 12px;">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
-              '<div>' +
-                '<div style="display:flex;align-items:center;gap:6px;">' +
-                  '<strong style="font-size:13px;color:#fff;">' + escapeHtml(f.name) + '</strong>' +
-                '</div>' +
-                '<span style="font-size:11px;color:var(--text-secondary);">Bugün: ' + (f.todayMins || 0) + ' dk odak</span>' +
-              '</div>' +
-              '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<button type="button" data-action="open-friend-profile" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" aria-label="' + escapeHtml(f.name) + ' profilini aç" style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;text-align:left;">' +
+                avatarHtml(f.name, f.photo, 42) +
+                '<span style="min-width:0;display:block;">' +
+                  '<strong style="font-size:13px;color:#fff;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(f.name) + '</strong>' +
+                  '<span style="font-size:11px;color:var(--text-secondary);white-space:nowrap;">Bugün ' + fmtMinsTr(f.todayMins) + '</span>' +
+                '</span>' +
+              '</button>' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
                 '<span class="accent-pill" style="font-size:11px;">' + (f.streak || 0) + ' Gün 🔥</span>' +
-                ugcMenuBtn('user', f.profileId || '', f.profileId || '', f.name, 'font-size:16px;line-height:1;font-weight:900;color:var(--text-muted);padding:4px 6px;') +
-                '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" style="color:var(--text-muted);font-size:12px;font-weight:900;padding:4px 6px;" title="Arkadaşı Çıkar">✕</button>' +
+                '<span aria-hidden="true" style="color:var(--text-muted);font-size:18px;font-weight:700;line-height:1;">›</span>' +
               '</div>' +
             '</div>' +
             restoreHtml +
@@ -5586,6 +5669,7 @@
           saveState();
           updateProfileModalPhotoPreview();
           renderHeader();
+          syncAvatarToCloud();
           showToast('Profil fotoğrafı kaldırıldı');
         } else if (action === 'pick-theme') {
           var tPick = target.getAttribute('data-theme-pick');
@@ -5923,6 +6007,8 @@
         } else if (action === 'copy-karne') {
           copyToClipboard(karneSummaryText);
           showToast('Karne özeti kopyalandı 📋');
+        } else if (action === 'open-friend-profile') {
+          openFriendProfile(target.getAttribute('data-friend-profile-id'));
         } else if (action === 'close-modal') {
           var mId = target.getAttribute('data-target');
           var el = document.getElementById(mId);
@@ -6586,6 +6672,7 @@
             saveState();
             updateProfileModalPhotoPreview();
             renderHeader();
+            syncAvatarToCloud();
             showToast('Profil fotoğrafı güncellendi 📷');
           };
           img.src = ev.target.result;
