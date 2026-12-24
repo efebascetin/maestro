@@ -773,8 +773,8 @@
     }
 
     /* Uzun karnede üst kısım ekran dışında kalmasın */
-    #modal-karne { align-items: flex-start; }
-    #modal-karne > .modal-card { margin: auto; }
+    #modal-karne, #modal-friend-streak { align-items: flex-start; }
+    #modal-karne > .modal-card, #modal-friend-streak > .modal-card { margin: auto; }
 
     .fullscreen-sheet {
       position: fixed;
@@ -1789,9 +1789,18 @@
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <div>
           <span style="font-size:10px;font-weight:900;color:var(--accent-bright);">ORTAK DİSİPLİN</span>
-          <h3 style="font-size:18px;font-weight:900;color:#fff;">Arkadaş Serisi 🤝</h3>
+          <h3 style="font-size:18px;font-weight:900;color:#fff;white-space:nowrap;">Arkadaş Serisi 🤝</h3>
         </div>
-        <button type="button" data-action="close-modal" data-target="modal-friend-streak" style="width:32px;height:32px;border-radius:999px;background:rgba(255,255,255,0.08);font-weight:800;">✕</button>
+        <button type="button" id="btn-share-minutes" data-action="toggle-share-minutes" role="switch" aria-checked="true" aria-label="Çalışma süreni arkadaşlarına göster" style="margin-left:auto;margin-right:10px;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+          <span style="font-size:9.5px;line-height:1.2;text-align:right;font-weight:800;color:var(--text-secondary);">Çalışma süreni göster</span>
+          <span style="display:flex;align-items:center;gap:6px;">
+            <span id="share-minutes-label" style="font-size:10px;font-weight:900;color:#fff;">Açık</span>
+            <span id="share-minutes-track" aria-hidden="true" style="width:38px;height:22px;border-radius:999px;padding:2px;display:block;transition:background 0.2s;background:var(--accent);">
+              <span id="share-minutes-knob" style="display:block;width:18px;height:18px;border-radius:999px;background:#fff;transition:transform 0.2s;transform:translateX(16px);"></span>
+            </span>
+          </span>
+        </button>
+        <button type="button" data-action="close-modal" data-target="modal-friend-streak" style="flex-shrink:0;width:32px;height:32px;border-radius:999px;background:rgba(255,255,255,0.08);font-weight:800;">✕</button>
       </div>
 
       <div style="background:#07070a;border:1px solid var(--accent-border);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;">
@@ -1811,7 +1820,7 @@
             İstek Gönder
           </button>
         </div>
-        <span style="font-size:10px;color:var(--text-secondary);line-height:1.4;">Kodunu yalnızca eklemek istediğin kişiyle paylaş. Arkadaşın isteği onaylayınca birbirinizin adını, fotoğrafını, hedefini, serisini ve bugünkü çalışma süresini görürsünüz.</span>
+        <span style="font-size:10px;color:var(--text-secondary);line-height:1.4;">Kodunu yalnızca eklemek istediğin kişiyle paylaş. Arkadaşın isteği onaylayınca birbirinizin adını, fotoğrafını, hedefini, serisini ve (açıksa) bugünkü çalışma süresini görürsünüz.</span>
       </div>
 
       <!-- Bana gelen bekleyen arkadaşlık istekleri -->
@@ -2873,6 +2882,41 @@
         }
       }
 
+      /* Süre gizliyse gerçek değer buluta hiç gönderilmez; -1 "gizli" demektir */
+      function cloudTodayMinutes() {
+        return state.shareMinutes === 'off' ? -1 : (state.todayMinutes || 0);
+      }
+      function renderShareMinutes() {
+        var on = state.shareMinutes !== 'off';
+        document.getElementById('btn-share-minutes').setAttribute('aria-checked', on ? 'true' : 'false');
+        document.getElementById('share-minutes-label').textContent = on ? 'Açık' : 'Kapalı';
+        document.getElementById('share-minutes-track').style.background = on ? 'var(--accent)' : 'rgba(255,255,255,0.18)';
+        document.getElementById('share-minutes-knob').style.transform = on ? 'translateX(16px)' : 'none';
+      }
+      var shareMinutesBusy = false;
+      async function toggleShareMinutes() {
+        if (!sb || !currentUser) { showToast('Bu ayar için önce hesabınla giriş yap.'); return; }
+        if (shareMinutesBusy) return;
+        shareMinutesBusy = true;
+        var prev = state.shareMinutes || '';
+        state.shareMinutes = prev === 'off' ? 'on' : 'off';
+        renderShareMinutes();
+        var ok = false;
+        try {
+          var res = await sb.from('profiles').update({ today_minutes: cloudTodayMinutes(), updated_at: new Date().toISOString() }).eq('id', currentUser.id).select('id');
+          ok = !res.error && !!(res.data && res.data.length);
+        } catch (e) {}
+        shareMinutesBusy = false;
+        if (!ok) {
+          state.shareMinutes = prev;
+          renderShareMinutes();
+          showToast('Ayar kaydedilemedi. İnternetini kontrol edip tekrar dene.');
+          return;
+        }
+        saveState();
+        showToast(state.shareMinutes === 'off' ? 'Çalışma süren arkadaşlarından gizlendi.' : 'Arkadaşların çalışma süreni görebilir.');
+      }
+
       async function syncProfileToCloud() {
         if (!sb || !currentUser) return;
         try {
@@ -2881,7 +2925,7 @@
             display_name: state.userName || 'Öğrenci',
             target: state.userTarget || 'İlk 10.000',
             personal_streak: state.personalStreak || 0,
-            today_minutes: state.todayMinutes || 0,
+            today_minutes: cloudTodayMinutes(),
             updated_at: new Date().toISOString()
           }, { onConflict: 'id' });
         } catch (e) {}
@@ -3337,7 +3381,7 @@
          ========================================================= */
       var SYNC_META_KEY = 'maestro_sync_meta_v1';
       var SYNC_LIST_KEYS = ['tasks', 'reminders', 'exams', 'questions'];
-      var SYNC_SCALAR_KEYS = ['profilePhoto', 'theme', 'homeNote'];
+      var SYNC_SCALAR_KEYS = ['profilePhoto', 'theme', 'homeNote', 'shareMinutes'];
       var userDataPushTimer = null;
       var userDataBusy = false;
       var userDataLastPull = 0;
@@ -3481,6 +3525,11 @@
         SYNC_LIST_KEYS.forEach(function (k) { state[k] = Array.isArray(d[k]) ? d[k] : []; });
         if (d.profilePhoto !== undefined) state.profilePhoto = d.profilePhoto || '';
         if (d.theme) state.theme = d.theme;
+        if (d.shareMinutes && d.shareMinutes !== state.shareMinutes) {
+          state.shareMinutes = d.shareMinutes;
+          renderShareMinutes();
+          syncProfileToCloud(); /* ayar başka cihazda değişti: bu cihazın gönderdiği süreyi de düzelt */
+        }
         if (d.homeNote !== undefined) state.homeNote = d.homeNote || '';
         renderHomeNote();
         state.studyLog = d.studyLog || {};
@@ -3522,6 +3571,7 @@
             state.streakFreezes = [];
             state.studyHours = {};
             state.avatarFrame = '';
+            state.shareMinutes = '';
             state.todayMinutes = 0;
             meta = {};
           }
@@ -3669,7 +3719,7 @@
           state.userTarget = existingProf.target || state.userTarget || 'İlk 10.000';
           /* Buluttaki süre yalnızca bugün güncellendiyse bugüne aittir */
           var cloudDayKey = existingProf.updated_at ? toDateKey(new Date(existingProf.updated_at)) : '';
-          if (cloudDayKey === getOffsetDateKey(0) && existingProf.today_minutes) {
+          if (cloudDayKey === getOffsetDateKey(0) && existingProf.today_minutes > 0) {
             ensureDayRollover();
             state.todayMinutes = Math.max(state.todayMinutes || 0, existingProf.today_minutes);
             state.studyLog[cloudDayKey] = Math.max(state.studyLog[cloudDayKey] || 0, state.todayMinutes);
@@ -3841,7 +3891,7 @@
         var f = (state.friends || []).find(function (x) { return x.profileId === pid; });
         if (!f) return;
         var rank = getRankInfo(f.personalStreak || 0).current;
-        var today = fmtMinsTr(f.todayMins);
+        var hiddenMins = f.todayMins < 0; /* süresini gizlemiş: hiç gösterme */
         function stat(label, val) {
           return '<div style="background:#07070a;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:11px 6px;text-align:center;">' +
             '<strong class="tabular" style="display:block;font-size:15px;font-weight:900;color:#fff;">' + val + '</strong>' +
@@ -3858,8 +3908,8 @@
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:14px;">' +
-            stat('Kişisel seri', (f.personalStreak || 0) + ' gün 🔥') + stat('Bugün', today) + stat('Ortak seri', (f.streak || 0) + ' gün 🤝') +
+          '<div style="display:grid;grid-template-columns:repeat(' + (hiddenMins ? 2 : 3) + ',1fr);gap:7px;margin-top:14px;">' +
+            stat('Kişisel seri', (f.personalStreak || 0) + ' gün 🔥') + (hiddenMins ? '' : stat('Bugün', fmtMinsTr(f.todayMins))) + stat('Ortak seri', (f.streak || 0) + ' gün 🤝') +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:8px;margin-top:12px;">' +
             '<button type="button" data-action="del-friend" data-friend-id="' + f.id + '" data-friend-profile-id="' + escapeHtml(f.profileId || '') + '" data-friend-name="' + escapeHtml(f.name) + '" class="btn-secondary" style="flex:1;padding:11px;border-radius:13px;font-size:12px;">Arkadaşı Çıkar</button>' +
@@ -3873,6 +3923,7 @@
         /* Açık profildeki kişi artık arkadaş değilse (çıkarıldı/engellendi) profili kapat */
         var fpm = document.getElementById('modal-friend-profile');
         if (!fpm.classList.contains('hidden') && !(state.friends || []).some(function (x) { return x.profileId === fpm.getAttribute('data-pid'); })) fpm.classList.add('hidden');
+        renderShareMinutes();
         var friends = state.friends || [];
         document.getElementById('my-friend-code-text').textContent = state.myFriendCode || '—';
         var maxStreak = friends.length
@@ -3929,7 +3980,7 @@
                 avatarHtml(f.name, f.photo, 42) +
                 '<span style="min-width:0;display:block;">' +
                   '<strong style="font-size:13px;color:#fff;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(f.name) + '</strong>' +
-                  '<span style="font-size:11px;color:var(--text-secondary);white-space:nowrap;">Bugün ' + fmtMinsTr(f.todayMins) + '</span>' +
+                  (f.todayMins < 0 ? '' : '<span style="font-size:11px;color:var(--text-secondary);white-space:nowrap;">Bugün ' + fmtMinsTr(f.todayMins) + '</span>') +
                 '</span>' +
               '</button>' +
               '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
@@ -5884,6 +5935,8 @@
           renderFriendStreakModal();
           document.getElementById('modal-friend-streak').classList.remove('hidden');
           loadFriendsFromCloud();
+        } else if (action === 'toggle-share-minutes') {
+          toggleShareMinutes();
         } else if (action === 'copy-my-friend-code') {
           if (!state.myFriendCode || !currentUser) {
             showToast('Arkadaş kodun, hesabınla giriş yapınca oluşur.');
