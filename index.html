@@ -537,6 +537,48 @@
       color: #ffffff;
     }
 
+    /* Hedef ekleme: ders seçimi yalnızca yazarken görünür; TYT/AYT hazır görev açar */
+    .task-add-branch { display: none; align-items: center; gap: 8px; margin-top: 6px; }
+    .task-add-row:has(#input-new-task:focus) + .task-add-branch,
+    .task-add-branch:focus-within,
+    .task-add-row:has(#input-new-task:not(:placeholder-shown)) + .task-add-branch { display: flex; }
+    .quick-exam-btn {
+      flex-shrink: 0;
+      width: 44px;
+      border-radius: 13px;
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+    }
+    .quick-exam-btn[aria-expanded="true"] { background: var(--accent-mid); color: #fff; }
+    .quick-exam-chip {
+      padding: 11px 8px;
+      border-radius: 13px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--accent-border);
+    }
+    .quick-exam-btn:active, .quick-exam-chip:active { transform: scale(0.96); }
+
+    .task-zen-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+    }
+    .task-zen-btn:active { transform: scale(0.94); }
+    .task-zen-btn.is-live { background: var(--accent-mid); box-shadow: 0 0 0 3px var(--accent-soft); }
+
     .reminder-banner-row {
       display: flex;
       align-items: center;
@@ -1043,19 +1085,27 @@
             <div id="plan-progress-fill" style="height:100%;width:33%;background:linear-gradient(90deg,var(--accent),var(--accent-bright));border-radius:999px;transition:width 0.25s ease;"></div>
           </div>
 
-          <div style="display:flex;gap:6px;margin-bottom:10px;">
-            <select id="select-task-branch" class="input-dark" style="width:96px;padding:10px 8px;font-size:12px;font-weight:700;flex-shrink:0;">
-              <option value="Genel">Genel</option>
-              <option value="Matematik">Matematik</option>
-              <option value="Türkçe">Türkçe</option>
-              <option value="Fen">Fen</option>
-              <option value="Sosyal">Sosyal</option>
-              <option value="Deneme">Deneme</option>
-            </select>
-            <input id="input-new-task" type="text" class="input-dark" placeholder="Hedef ekle (Örn: Türev 2 Test)..." />
-            <button type="button" data-action="add-task" class="btn-primary" style="white-space:nowrap;padding:10px 13px;font-size:12px;flex-shrink:0;">
-              + Ekle
-            </button>
+          <div class="task-add" style="margin-bottom:10px;">
+            <div class="task-add-row" style="display:flex;gap:6px;">
+              <input id="input-new-task" type="text" class="input-dark" placeholder="Hedef ekle…" aria-label="Hedef ekle" style="flex:1;min-width:0;" />
+              <button type="button" data-action="add-task" class="btn-primary" style="white-space:nowrap;padding:10px 11px;font-size:12px;flex-shrink:0;">
+                + Ekle
+              </button>
+              <button type="button" data-action="quick-exam" data-exam="TYT" class="quick-exam-btn" aria-expanded="false" aria-controls="quick-exam-panel">TYT</button>
+              <button type="button" data-action="quick-exam" data-exam="AYT" class="quick-exam-btn" aria-expanded="false" aria-controls="quick-exam-panel">AYT</button>
+            </div>
+            <div class="task-add-branch">
+              <label for="select-task-branch" style="font-size:11px;font-weight:800;color:var(--text-secondary);">Ders</label>
+              <select id="select-task-branch" class="input-dark" style="width:96px;padding:10px 8px;font-size:12px;font-weight:700;flex-shrink:0;">
+                <option value="Genel">Genel</option>
+                <option value="Matematik">Matematik</option>
+                <option value="Türkçe">Türkçe</option>
+                <option value="Fen">Fen</option>
+                <option value="Sosyal">Sosyal</option>
+                <option value="Deneme">Deneme</option>
+              </select>
+            </div>
+            <div id="quick-exam-panel" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;"></div>
           </div>
 
           <!-- Kaydırma animasyonu: gün değişince liste yumuşakça kayar -->
@@ -2203,6 +2253,7 @@
 
       <div class="plan-hero-card" style="padding:22px 16px;text-align:center;">
         <span id="zen-active-title" class="accent-pill">25 DK POMODORO</span>
+        <div id="zen-task-title" class="hidden" style="margin-top:10px;font-size:17px;font-weight:900;line-height:1.3;color:#fff;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;"></div>
 
         <div class="timer-ring-wrap">
           <svg width="214" height="214" viewBox="0 0 176 176" style="transform:rotate(-90deg);">
@@ -2714,7 +2765,7 @@
       }
 
       /* Kişisel seri: bugünden geriye kesintisiz "aktif" gün sayısı.
-         Aktif gün = o gün en az bir görevi tamamlanmış gün.
+         Aktif gün = o gün en az bir görevi tamamlanmış ya da Zen'de / oda sayacıyla en az 1 dk çalışılmış gün.
          Bugün henüz aktif değilse seri bozulmaz, dünden geriye sayılır. */
       function isActiveStudyDay(dateKey) {
         if (isPro() && (state.streakFreezes || []).indexOf(dateKey) !== -1) return true;
@@ -3171,7 +3222,7 @@
             if (myRow && !roomTimerRunning) {
               roomSeconds = myRow.study_seconds;
               roomBaseSeconds = myRow.study_seconds;
-              roomCommittedSec = myRow.study_seconds;
+              roomCommittedSec = Math.floor(myRow.study_seconds / 60) * 60; /* dakikaya tamamlanmayan kısım kaybolmasın */
             }
           }
 
@@ -4108,6 +4159,33 @@
         }, 220);
       }
 
+      /* Hedef satırındaki TYT / AYT tuşları: derse dokununca seçili günün planına görev ekler */
+      var QUICK_EXAM = {
+        TYT: ['Türkçe', 'Sosyal', 'Matematik', 'Fen'],
+        AYT: ['Edebiyat', 'Sosyal', 'Matematik', 'Fen']
+      };
+      var quickExamOpen = '';
+      function renderQuickExam() {
+        document.querySelectorAll('.quick-exam-btn').forEach(function (b) {
+          b.setAttribute('aria-expanded', b.getAttribute('data-exam') === quickExamOpen ? 'true' : 'false');
+        });
+        var panel = document.getElementById('quick-exam-panel');
+        panel.classList.toggle('hidden', !quickExamOpen);
+        panel.innerHTML = (QUICK_EXAM[quickExamOpen] || []).map(function (s) {
+          return '<button type="button" class="quick-exam-chip" data-action="quick-exam-add" data-branch="' + s + '">+ ' + quickExamOpen + ' ' + s + '</button>';
+        }).join('');
+      }
+      function addQuickExamTask(branch) {
+        var text = quickExamOpen + ' ' + branch;
+        var dKey = getOffsetDateKey(planDayOffset);
+        if (state.tasks.some(function (t) { return t.dateKey === dKey && t.text === text && !t.done; })) {
+          showToast(text + ' zaten listende.');
+          return;
+        }
+        addDailyTask(text, dKey, branch);
+        showToast(text + ' plana eklendi ✓');
+      }
+
       function addDailyTask(text, targetDateKey, branch) {
         var clean = String(text || '').trim();
         if (!clean) return;
@@ -4288,9 +4366,11 @@
                   '<span class="task-check">✓</span>' +
                   '<div style="min-width:0;">' +
                     '<span class="accent-pill" style="font-size:9px;padding:2px 7px;margin-bottom:3px;">' + escapeHtml(t.branch || 'Genel') + '</span>' +
+                    (t.zenMins ? '<span class="tabular" style="font-size:10px;font-weight:800;color:var(--text-secondary);margin-left:6px;white-space:nowrap;">🍀 ' + formatMinutesLong(t.zenMins) + '</span>' : '') +
                     '<div style="font-size:13px;font-weight:700;color:#fff;' + (t.done ? 'text-decoration:line-through;color:var(--text-secondary);' : '') + '">' + escapeHtml(t.text) + '</div>' +
                   '</div>' +
                 '</button>' +
+                (t.done ? '' : '<button type="button" data-action="zen-task" data-id="' + t.id + '" class="task-zen-btn' + (zenTaskId === t.id && zenSessionOpen() ? ' is-live' : '') + '" aria-label="' + escapeHtml(t.text) + ' için Zen Modu" title="Bu görev için Zen Modu"><span aria-hidden="true">🍀</span></button>') +
                 '<button type="button" data-action="del-task" data-id="' + t.id + '" style="color:var(--text-muted);font-size:13px;font-weight:800;padding:4px 6px;" title="Görevi Sil">✕</button>' +
               '</div>'
             );
@@ -4357,13 +4437,50 @@
         o.start(start);
         o.stop(start + dur + 0.05);
       }
-      /* Sayaç başlarken: kısa iki notalı sinyal */
+      /* Sayaç başlarken: piyanoda tek bir yüksek Mi (E6). Hafif akortsuz teller sesi dalgalandırır. */
+      function playString(ctx, freq, t, vol, tau, attack) {
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol, t + attack);
+        g.gain.setTargetAtTime(0, t + attack, tau);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(t);
+        o.stop(t + tau * 6);
+      }
       function playTimerStartSound() {
         var ctx = getTimerAudio();
         if (!ctx) return;
         var t = ctx.currentTime + 0.02;
-        playTone(ctx, 660, t, 0.18, 0.25);
-        playTone(ctx, 990, t + 0.14, 0.26, 0.25);
+        [ /* frekans, düzey, sönüş, giriş */
+          [1316.2, 0.24, 0.37, 0.006], [1322.2, 0.132, 0.37, 0.006], [1326.4, 0.048, 0.37, 0.006], [1331, 0.012, 0.37, 0.006],
+          [2632.5, 0.0108, 0.2, 0.004], [2642.5, 0.012, 0.2, 0.004], [2650, 0.0144, 0.2, 0.004], [2657, 0.0108, 0.2, 0.004],
+          [3962, 0.012, 0.09, 0.003], [5310, 0.006, 0.09, 0.003],
+          [830, 0.0168, 0.12, 0.004], [139, 0.0312, 0.09, 0.004]
+        ].forEach(function (s) { playString(ctx, s[0], t, s[1], s[2], s[3]); });
+        /* çekicin tele vuruşu */
+        var n = Math.ceil(ctx.sampleRate * 0.022);
+        var buf = ctx.createBuffer(1, n, ctx.sampleRate);
+        var d = buf.getChannelData(0);
+        for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+        var src = ctx.createBufferSource();
+        var f = ctx.createBiquadFilter();
+        var g = ctx.createGain();
+        src.buffer = buf;
+        f.type = 'bandpass';
+        f.Q.value = 0.7;
+        f.frequency.setValueAtTime(2400, t);
+        f.frequency.exponentialRampToValueAtTime(1200, t + 0.022);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.108, t + 0.001);
+        g.gain.linearRampToValueAtTime(0.0001, t + 0.022);
+        src.connect(f);
+        f.connect(g);
+        g.connect(ctx.destination);
+        src.start(t);
       }
       /* Geri sayım bitince: yaklaşık 3,5 saniyelik alarm */
       function playTimerEndSound() {
@@ -4401,7 +4518,7 @@
         var now = Date.now();
         if (kind === 'zen') {
           state.timerSync.zen = {
-            mode: zenModeKey, running: !!timerRunning,
+            mode: zenModeKey, running: !!timerRunning, taskId: zenTaskId,
             base: timerRunning ? timerBaseElapsedSec : timerElapsedSec,
             startedAt: timerRunning ? timerStartTimestamp : 0,
             device: DEVICE_ID, at: now
@@ -4432,8 +4549,10 @@
         if (z && (Number(z.at) || 0) > timerSyncApplied.zen) {
           timerSyncApplied.zen = Number(z.at) || 0;
           clearInterval(timerInterval);
-          zenModeKey = ZEN_MODES[z.mode] ? z.mode : 'pomo25';
+          zenModeKey = ZEN_MODES[z.mode] ? z.mode : 'serbest';
           var zcfg = ZEN_MODES[zenModeKey];
+          zenTaskId = (z.taskId === undefined || z.taskId === null) ? null : z.taskId;
+          zenBaseDayKey = dateKeyOfMs(Number(z.at) || Date.now());
           timerBaseElapsedSec = Math.max(0, Number(z.base) || 0);
           paintZenModePills();
           if (z.running && z.startedAt) {
@@ -4448,6 +4567,7 @@
             timerRemainingSec = zcfg.isStopwatch ? zcfg.totalSec : Math.max(0, zcfg.totalSec - timerElapsedSec);
             updateTimerUI();
           }
+          if (zenTaskId !== null) renderBugun(); /* görev satırındaki vurgu */
         }
         var r = ts.room;
         if (r && (Number(r.at) || 0) > timerSyncApplied.room && r.roomId && r.roomId === state.roomId) {
@@ -4466,7 +4586,7 @@
             roomSeconds = roomBaseSeconds;
           }
           /* Geçmiş süre başka cihazda yazıldı; burada yeniden eklenmesin */
-          roomCommittedSec = roomSeconds;
+          roomCommittedSec = roomTimerRunning ? roomSeconds : Math.floor(roomSeconds / 60) * 60;
           /* Sayaç dünden kaldıysa bugüne göre sıfırla */
           roomDayKey = dateKeyOfMs(Number(r.at) || Date.now());
           roomDayRollover();
@@ -4477,8 +4597,88 @@
         }
       }
 
-      var zenModeKey = 'pomo25';
-      var timerRemainingSec = ZEN_MODES.pomo25.totalSec;
+      /* Zen hangi görev için açıldı (null: genel) */
+      var zenTaskId = null;
+      function zenSessionOpen() { return timerRunning || timerElapsedSec > 0; }
+      function zenTask() {
+        return zenTaskId === null ? null : ((state.tasks || []).find(function (t) { return t.id === zenTaskId; }) || null);
+      }
+      function openZenSheet() {
+        /* Açık bir sayaç yoksa Zen her zaman Serbest Kronometre ile açılır (buluta yazmaz) */
+        if (!zenSessionOpen()) {
+          zenModeKey = 'serbest';
+          timerRemainingSec = ZEN_MODES.serbest.totalSec;
+          paintZenModePills();
+        }
+        updateTimerUI();
+        document.getElementById('sheet-zen-mode').classList.remove('hidden');
+      }
+      function openZenForTask(id) {
+        var prev = zenTask();
+        if (zenSessionOpen() && prev && prev.id !== id && timerElapsedSec < ZEN_STREAK_SEC) {
+          resetTimer(); /* 1 dakika dolmamış: kaydedilecek süre yok */
+        } else if (zenSessionOpen() && prev && prev.id !== id) {
+          appConfirm('Sayaç şu an "' + prev.text + '" için açık. O süre kaydedilip yeni göreve geçilsin mi?', 'Kaydet ve geç').then(function (ok) {
+            if (!ok) return;
+            syncZenClockFromWallTime();
+            if (timerElapsedSec >= ZEN_STREAK_SEC) logTimerSession(); else resetTimer();
+            zenTaskId = id;
+            renderBugun();
+            openZenSheet();
+          });
+          return;
+        }
+        zenTaskId = id;
+        if (zenSessionOpen()) publishTimer('zen');
+        renderBugun();
+        openZenSheet();
+      }
+
+      /* Zen'de geçen en az 1 dakika o günü seriye sayar. earnedDays'e yazılır: kişisel seri,
+         ortak arkadaş serisi ve diğer cihazlar aynı kaydı kullanır. Bir gün yalnızca bir kez sayılır. */
+      var ZEN_STREAK_SEC = 60;
+      var zenBaseDayKey = '';
+      function creditZenStreak() {
+        if (!timerRunning || !timerStartTimestamp) return;
+        var cfg = ZEN_MODES[zenModeKey] || ZEN_MODES.pomo25;
+        var start = timerStartTimestamp;
+        var end = Date.now();
+        if (!cfg.isStopwatch) end = Math.min(end, start + Math.max(0, cfg.totalSec - timerBaseElapsedSec) * 1000);
+        var startKey = dateKeyOfMs(start);
+        var midnight = new Date(start);
+        midnight.setHours(24, 0, 0, 0);
+        var firstSec = (Math.min(end, midnight.getTime()) - start) / 1000 + (zenBaseDayKey === startKey ? timerBaseElapsedSec : 0);
+        var days = [];
+        if (firstSec >= ZEN_STREAK_SEC) days.push(startKey);
+        var endKey = dateKeyOfMs(end);
+        if (endKey !== startKey) {
+          var dayStart = new Date(end);
+          dayStart.setHours(0, 0, 0, 0);
+          if ((end - dayStart.getTime()) / 1000 >= ZEN_STREAK_SEC) days.push(endKey);
+        }
+        earnStreakDays(days, 'Zen');
+      }
+      /* Zen ya da oda sayacıyla kazanılan günleri seriye yazar */
+      function earnStreakDays(days, source) {
+        if (!state.earnedDays || typeof state.earnedDays !== 'object') state.earnedDays = {};
+        var fresh = days.filter(function (k) { return !state.earnedDays[k]; });
+        if (!fresh.length) return;
+        fresh.forEach(function (k) { state.earnedDays[k] = 1; });
+        var changed = refreshPersonalStreak();
+        saveState();
+        if (changed) {
+          renderHeader();
+          syncProfileToCloud();
+          showToast((source === 'oda' ? 'Oda çalışmanla' : 'Zen ile') + ' bugünkü serin tamam! 🔥');
+        }
+      }
+      /* Uygulama arkadayken ya da "bu süre eklensin mi?" sorusu açıkken sayma */
+      setInterval(function () {
+        if (timerRunning && !document.hidden && !awayPending && !awayInfo) creditZenStreak();
+      }, 2000);
+
+      var zenModeKey = 'serbest';
+      var timerRemainingSec = ZEN_MODES.serbest.totalSec;
       var timerElapsedSec = 0;
       var timerRunning = false;
       var timerInterval = null;
@@ -4503,6 +4703,7 @@
             /* Önce sayacı durdur: logTimerSession tekrar bu fonksiyonu çağırmasın */
             timerRemainingSec = 0;
             timerElapsedSec = cfg.totalSec;
+            creditZenStreak();
             clearInterval(timerInterval);
             timerRunning = false;
             updateTimerUI();
@@ -4524,6 +4725,11 @@
         document.getElementById('zen-active-title').textContent = cfg.badge;
         document.getElementById('zen-card-mode-label').textContent = cfg.label + (timerRunning ? ' • Aktif akıyor' : ' • Odaklanmak için dokun');
         var zenActive = timerRunning || timerElapsedSec > 0;
+        var zt = zenTask();
+        var ztEl = document.getElementById('zen-task-title');
+        ztEl.textContent = zt ? zt.text : '';
+        ztEl.classList.toggle('hidden', !zt);
+        if (zt) document.getElementById('zen-card-mode-label').textContent = zt.text;
         document.getElementById('zen-card-live-badge').classList.toggle('hidden', !zenActive);
         document.getElementById('zen-card-mode-label').classList.toggle('hidden', !zenActive);
         var zenCta = document.getElementById('zen-card-cta');
@@ -4574,9 +4780,12 @@
       function toggleTimer() {
         if (timerRunning) {
           syncZenClockFromWallTime();
+          if (!timerRunning) return; /* geri sayım tam bu anda bitti ve kaydedildi */
+          creditZenStreak();
           clearInterval(timerInterval);
           timerRunning = false;
           timerBaseElapsedSec = timerElapsedSec;
+          zenBaseDayKey = getOffsetDateKey(0);
           timerStartTimestamp = 0;
           updateTimerUI();
           publishTimer('zen');
@@ -4590,6 +4799,7 @@
         updateTimerUI();
         timerInterval = setInterval(syncZenClockFromWallTime, 500);
         publishTimer('zen');
+        if (zenTaskId !== null) renderBugun();
       }
 
       function resetTimer() {
@@ -4604,29 +4814,42 @@
         timerStartTimestamp = 0;
         updateTimerUI();
         publishTimer('zen');
+        if (zenTaskId !== null) renderBugun();
       }
 
       function logTimerSession() {
         if (timerRunning) {
           syncZenClockFromWallTime();
+          if (!timerRunning) return; /* geri sayım tam bu anda bitti ve kaydedildi */
+          creditZenStreak();
           clearInterval(timerInterval);
           timerRunning = false;
         }
         var elapsedMins = Math.floor(timerElapsedSec / 60);
-        if (timerElapsedSec >= 15 && elapsedMins === 0) {
-          elapsedMins = 1;
-        }
         if (elapsedMins <= 0) {
+          if (timerElapsedSec > 0) {
+            /* 1 dakika dolmadı: sayılmaz, ama sayaç durur ve kaldığı yerden devam edebilir */
+            timerBaseElapsedSec = timerElapsedSec;
+            zenBaseDayKey = getOffsetDateKey(0);
+            timerStartTimestamp = 0;
+            updateTimerUI();
+            publishTimer('zen');
+            showToast('1 dakikadan kısa oturumlar sayılmaz. Devam edip 1 dakikayı doldurabilirsin.');
+            return;
+          }
           showToast('Süreye eklemek için önce sayacı başlat!');
           resetTimer();
           return;
         }
         addStudyMinutes(elapsedMins);
+        var zt = zenTask();
+        if (zt) zt.zenMins = (Number(zt.zenMins) || 0) + elapsedMins;
+        zenTaskId = null;
         saveState();
         syncProfileToCloud();
-        renderBugun();
         showToast('+' + elapsedMins + ' dk günlük çalışmaya eklendi! 🔥');
         resetTimer();
+        renderBugun();
       }
 
       /* =========================================================
@@ -5267,21 +5490,20 @@
       function commitRoomMinutesToToday(isStopping) {
         var deltaSec = Math.max(0, roomSeconds - roomCommittedSec);
         var mins = Math.floor(deltaSec / 60);
-        if (isStopping && mins === 0 && deltaSec >= 15) {
-          mins = 1;
-          roomCommittedSec = roomSeconds;
-        } else if (mins > 0) {
-          roomCommittedSec += mins * 60;
-        }
+        /* 1 dakikaya tamamlanmayan kısım sayılmaz; sayaca devam edilirse üstüne eklenir */
         if (mins > 0) {
+          roomCommittedSec += mins * 60;
           addStudyMinutes(mins);
+          earnStreakDays([getOffsetDateKey(0)], 'oda');
           saveState();
           syncProfileToCloud();
           var todayEl = document.getElementById('stat-today-mins');
           if (todayEl) setTodayMinutesStat(state.todayMinutes);
-          if (isStopping) {
-            showToast('+' + mins + ' dk Bugün çalışma sürene eklendi 🔥');
-          }
+        }
+        if (isStopping && roomSeconds > 0) {
+          showToast(roomSeconds < 60
+            ? '1 dakikadan kısa süreler sayılmaz.'
+            : 'Bugün odada ' + formatMinutesLong(Math.floor(roomSeconds / 60)) + ' çalıştın, ana ekrandaki sürene eklendi 🔥');
         }
       }
 
@@ -6113,8 +6335,16 @@
           renderBugun();
           renderCalendar();
         } else if (action === 'open-zen') {
-          updateTimerUI();
-          document.getElementById('sheet-zen-mode').classList.remove('hidden');
+          if (!zenSessionOpen()) zenTaskId = null;
+          openZenSheet();
+        } else if (action === 'quick-exam') {
+          var qx = target.getAttribute('data-exam');
+          quickExamOpen = quickExamOpen === qx ? '' : qx;
+          renderQuickExam();
+        } else if (action === 'quick-exam-add') {
+          addQuickExamTask(target.getAttribute('data-branch'));
+        } else if (action === 'zen-task') {
+          openZenForTask(Number(target.getAttribute('data-id')));
         } else if (action === 'zen-mode') {
           setZenMode(target.getAttribute('data-zen-mode'));
         } else if (action === 'timer-toggle') {
@@ -7684,7 +7914,7 @@
         });
         box.innerHTML = '<div class="glass-card" style="padding:12px;">' + head +
           '<p style="font-size:11px;color:var(--text-secondary);line-height:1.5;margin-bottom:8px;">Dondurulan gün seride görev yapılmış gibi sayılır. Bu ay kalan hakkın: <b style="color:#fff;">' + left + ' / ' + PRO_FREEZES_PER_MONTH + '</b></p>' +
-          (btns.length ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' + btns.join('') + '</div>' : '<span style="font-size:11px;color:var(--text-muted);">Dün ve bugün görev tamamladın, dondurmaya gerek yok 👏</span>') + '</div>';
+          (btns.length ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' + btns.join('') + '</div>' : '<span style="font-size:11px;color:var(--text-muted);">Dün ve bugün çalıştın, dondurmaya gerek yok 👏</span>') + '</div>';
       }
 
       /* ---------- Aylık karne ve karneyi resim olarak paylaşma ---------- */
